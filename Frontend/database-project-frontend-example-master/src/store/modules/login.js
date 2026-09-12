@@ -80,10 +80,13 @@ const getters = {
 };
 
 const handleLoginResponse = async (commit, res) => {
-  const userIdData = (await GetUserId()).data;
-  const userId = userIdData.userno;
-  let allCookies = document.cookie;
   const data = (await res).data;
+  const userIdData = (await GetUserId()).data;
+  console.log("GetUserId response:", userIdData);
+  const userId = userIdData.userno;
+  console.log("userId:", userId);
+  let allCookies = document.cookie;
+  
   if (data.msg !== "success") return false;
   commit("setRole", data.userrole);
   commit("SetId", userId);

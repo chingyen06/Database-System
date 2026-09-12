@@ -29,7 +29,7 @@ else if ($_SERVER['REQUEST_METHOD'] == "GET") {
     $req = $_GET['request'];
     if ($req == 'getproductcategories') {
         // =================================get categories (hint: group by products.Category)=====================
-        $result = $conn->query("SELECT Catagory FROM Products GROUP BY Category");
+        $result = $conn->query("SELECT Category FROM Products GROUP BY Category");
         // =======================================================================================================
         if ($result->num_rows > 0) {
             $msg = 'success';

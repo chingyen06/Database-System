@@ -12,7 +12,7 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
         $link = $_POST['link'];
         // ===============insert a new date into Products 
         // (hint: use $price、'0'、$inventory、'$category'、'$name'、'$description'、'$link'、TRUE)===================================================
-        if ($conn->query("") === TRUE) {
+        if ($conn->query("INSERT INTO Products(Price, Sales_volume, Inventory, Category, Name, Description, ImageURL, Available) VALUE ('$price', 0, '$inventory', '$category', '$name', '$description', '$link', True) ") === TRUE) {
         // ==========================================================================================================================================================================================
             $msg = 'success';
         } else {

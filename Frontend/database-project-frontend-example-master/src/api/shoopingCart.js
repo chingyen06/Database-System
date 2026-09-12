@@ -14,6 +14,20 @@ export const GetCoupon = async () => {
   }
 };
 
+export const UpdateCoupon = async couponId => {
+  const formData = new FormData();
+
+  formData.append("request", "updatecoupon");
+  formData.append("couponid", couponId);
+
+  try{
+    const response = await axios.post("/php/shoppingCart.php", formData);
+    return response;
+  }catch(err){
+    return console.log(err);
+  }
+};
+
 export const Checkout = async productIds => {
   const userId = store.getters["login/Id"];
   const totalPrice = store.getters["shoppingCart/CartTotalPrice"];

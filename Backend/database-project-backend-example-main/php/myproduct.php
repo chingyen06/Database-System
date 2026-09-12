@@ -5,7 +5,7 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
     $req = $_POST['request'];
     if ($req == 'getmyproduct') {
         // =====get all products's Name、Price、Description、Sales_volume、Inventory、ImageURL、Available、ID=====
-        $result = $conn->query("");
+        $result = $conn->query("SELECT Name, Price, Description, Sales_volume, Inventory, ImageURL, Available, ID FROM Products");
         // =======================================================================================================
         if ($result->num_rows > 0) {
             while (($row_result = $result->fetch_assoc()) !== null) {
@@ -18,20 +18,20 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
     if ($req == 'offproduct') {
         $productID = $_POST['productID'];
         // ==========close product by product id (hint: update available to True or False) =======================
-        $conn->query("");
+        $conn->query("UPDATE Products SET Available = False WHERE ID = '$productID'");
         // =======================================================================================================
     }
     if ($req == 'launchproduct') {
         $productID = $_POST['productID'];
         // ===========open product by product id (hint: update available to True or False)=======================
-        $conn->query("");
+        $conn->query("UPDATE Products SET Available = True WHERE ID = '$productID'");
         // =======================================================================================================
     }
     if ($req == 'replenishment') {
         $productID = $_POST['productID'];
         $inventory = $_POST['inventory'];
         // =====================update product's inventory by product id=========================================
-        $success = $conn->query("");
+        $success = $conn->query("UPDATE Products SET Inventory = Inventory + '$inventory', Available = True WHERE ID = '$productID'");
         // =======================================================================================================
         if ($success) {
             echo json_encode(array("success" => true));

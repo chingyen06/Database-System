@@ -1,4 +1,4 @@
-import { GetCoupon, Checkout } from "@/api/shoopingCart";
+import { GetCoupon, Checkout, UpdateCoupon } from "@/api/shoopingCart";
 import { UpdateWallet } from "@/api/walletOrProfit";
 
 const getDefaultState = () => {
@@ -51,6 +51,9 @@ const actions = {
   async Checkout({ state, commit, getters, rootState, dispatch }) {
     Checkout(state.items).then(() => {
       UpdateWallet(rootState.wallet.wallet.value - getters.CartTotalPrice);
+      if (state.selectedCoupon) {
+        UpdateCoupon(state.selectedCoupon.ID);
+      }
       dispatch("wallet/init", null, { root: true });
       commit("CleanShoopingCart");
       commit("resetCartState");

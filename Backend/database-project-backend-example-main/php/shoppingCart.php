@@ -25,20 +25,24 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
         $date = date('Y-m-d');
         if ($couponid == "") {
             // =====================insert a new record into Orders (hint: couponid's value is NULL)===================================================
-            $result = $conn->query("");
+            $result = $conn->query("INSERT INTO Orders(BuyerID, Price, CouponID, Date) VALUES ('$userno', '$total', NULL, '$date')");
             // ========================================================================================================================================
         } else {
             // ====================insert a new record into Orders=====================================================================================
-            $result = $conn->query("");
+            $result = $conn->query("INSERT INTO Orders(BuyerID, Price, CouponID, Date) VALUES ('$userno', '$total','$couponid', '$date') ");
             // ========================================================================================================================================
         }
+        if (!$result) {
+            die("INSERT Orders failed: " . $conn->error);
+        }
+
         // 找出 Orders 中最大的 ID ===========
-        $orderno = $conn->query("SELECT ID FROM Orders WHERE ID=(SELECT MAX(CAST(ID as SIGNED)) FROM Orders)")->fetch_assoc()['ID'];
+        $orderno = $conn->insert_id;
         for ($i = 0; $i < count($row); $i++) {
             $productID = $row[$i]['id'];// 購物車資料由前端傳入quantity
             $quantity = $row[$i]['quantity'];
             // ======================insert a new record into order_list (hint: use $orderno、$productID、$quantity)=================================================================================
-            $rowitem = $conn->query("");
+            $rowitem = $conn->query("INSERT INTO Order_list(OrderID, ProductID, Amount) VALUES ('$orderno', '$productID', '$quantity')");
             // =======================================================================================================
         }
         echo json_encode(array("result" => $_POST['productIDs']));

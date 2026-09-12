@@ -92,12 +92,12 @@ export default {
     },
     async handleOffProduct(product) {
       if (product !== undefined && product !== null)
-        await OffProduct(product.id);
+        await OffProduct(product.ID);
       this.products = (await Getmyproduct()).data;
     },
     async handleLaunchProduct(product) {
       if (product !== undefined && product !== null)
-        await LaunchProduct(product.id);
+        await LaunchProduct(product.ID);
       this.products = (await Getmyproduct()).data;
     }
   }

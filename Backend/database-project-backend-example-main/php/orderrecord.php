@@ -6,14 +6,14 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
     if ($req == 'checkOrderRecord') {
         $userno = $_POST['userno'];
         // ====================get all orders by buy buyer id=====================================================
-        $orders = $conn->query("");
+        $orders = $conn->query("SELECT * FROM Orders WHERE BuyerID='$userno'");
         // =======================================================================================================
         if ($orders->num_rows > 0) {
             while (($row_result = $orders->fetch_assoc()) !== null) {
                 if ($row_result['CouponID'] != NULL) {
                     $couponId = $row_result['CouponID'];
                     // =========get all coupon's amount by coupon id==========================================================
-                    $amount = $conn->query("");
+                    $amount = $conn->query("SELECT * FROM Coupon WHERE ID='$couponId'");
                     // =======================================================================================================
                     $amount = $amount->fetch_assoc()['Amount'];
                 } else {
