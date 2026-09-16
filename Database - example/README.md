@@ -4,7 +4,7 @@
 
 系統整合了 **Vue 2 前端單頁應用程式 (SPA)**、**原生 PHP 後端 API** 與 **MySQL / MariaDB 關聯式資料庫**。
 
-![alt text](image.png)
+![資料庫實際樣子](docs/image.png)
 ---
 
 ## 系統架構與技術棧
