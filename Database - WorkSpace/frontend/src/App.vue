@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
+import { api } from '@/api/client'
 
 const status = ref('尚未連線')
 const message = ref('')
@@ -11,13 +12,7 @@ async function checkBackend() {
   error.value = ''
 
   try {
-    const response = await fetch('http://127.0.0.1:8000/api/health')
-
-    if (!response.ok) {
-      throw new Error(`HTTP Error: ${response.status}`)
-    }
-
-    const data = await response.json()
+    const data = await api.get('/api/health')
 
     status.value = data.status
     message.value = data.message
