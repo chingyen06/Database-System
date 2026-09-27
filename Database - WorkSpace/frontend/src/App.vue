@@ -35,7 +35,7 @@ onMounted(() => {
 
 <template>
   <main>
-    <h1>forge</h1>
+    <h1>Forge</h1>
 
     <h2>Backend Connection Test</h2>
 
