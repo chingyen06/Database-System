@@ -25,7 +25,7 @@ COPY . .
 COPY --from=assets /app/public/build ./public/build
 
 RUN composer dump-autoload --optimize --no-dev \
-    && chown -R www-data:www-data storage bootstrap/cache database
+    && chown -R www-data:www-data app storage bootstrap/cache database
 
 USER www-data
 EXPOSE 8000
