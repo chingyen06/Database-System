@@ -16,4 +16,8 @@ class Game extends Model
     protected $casts = [
         'release_date' => 'date',
     ];
+
+    public function categories(){
+        return $this->belongsToMany(Category::class, 'game_categories');
+    }
 }
