@@ -40,4 +40,8 @@ class Game extends Model
             'audio_supported',
         ]);
     }
+
+    public function platforms(){
+        return $this->belongsToMany(Platform::class, 'game_platforms');
+    }
 }
