@@ -44,4 +44,11 @@ class Game extends Model
     public function platforms(){
         return $this->belongsToMany(Platform::class, 'game_platforms');
     }
+
+    public function media(){
+        return $this->belongsToMany(Media::class, 'game_media')->withPivot([
+            'sort_order',
+            'is_primary',
+        ]);
+    }
 }
