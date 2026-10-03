@@ -32,4 +32,12 @@ class Game extends Model
     public function requirements(){
         return $this->hasMany(GameRequirement::class);
     }
+
+    public function languages(){
+        return $this->belongsToMany(Language::class, 'game_languages')->withPivot([
+            'interface_supported',
+            'subtitle_supported',
+            'audio_supported',
+        ]);
+    }
 }
