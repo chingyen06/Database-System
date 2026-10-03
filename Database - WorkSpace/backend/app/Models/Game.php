@@ -24,4 +24,12 @@ class Game extends Model
     public function tags(){
         return $this->belongsToMany(Tag::class, 'game_tags');
     }
+
+    public function merchants(){
+        return $this->belongsToMany(Merchant::class, 'games_merchants');
+    }
+
+    public function requirements(){
+        return $this->hasMany(GameRequirement::class);
+    }
 }
