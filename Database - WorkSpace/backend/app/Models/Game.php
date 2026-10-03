@@ -20,4 +20,8 @@ class Game extends Model
     public function categories(){
         return $this->belongsToMany(Category::class, 'game_categories');
     }
+
+    public function tags(){
+        return $this->belongsToMany(Tag::class, 'game_tags');
+    }
 }
