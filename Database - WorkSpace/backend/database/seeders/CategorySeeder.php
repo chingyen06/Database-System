@@ -12,19 +12,13 @@ class CategorySeeder extends Seeder
      */
     public function run(): void
     {
-        $categoories = [
-            [
-                'name' => 'Adventure',
-                'description' => 'Categories for adventure games',
-            ],
-            [
-                'name' => 'Indie',
-                'description' => 'Categories for indie games',
-            ],
-        ];
+        $categories = require 'var/www/seed-data/Category.php';
 
-        foreach ($categoories as $category) {
-            Category::create($category);
+        foreach($categories as $categoryData){
+            Category::updateOrCreate(
+                ['name' => $categoryData['name']],
+                $categoryData
+            );
         }
     }
 }
