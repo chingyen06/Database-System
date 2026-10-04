@@ -51,4 +51,13 @@ class Game extends Model
             'is_primary',
         ]);
     }
+
+    public function prices()
+    {
+        return $this->belongsToMany(Price::class, 'game_prices')->withPivot([
+            'is_active',
+            'starts_at',
+            'ends_at',
+        ]);
+    }
 }
