@@ -14,6 +14,6 @@ class Merchant extends Model
     ];
 
     public function games(){
-        return $this->belongsToMany(Game::class, 'games_merchants');
+        return $this->belongsToMany(Game::class, 'game_merchants');
     }
 }

@@ -8,6 +8,8 @@ return[
         'status' => 'published',
         'categories' => ['Adventure'],
         'tags' => ['Metroidvania','Platformer','Souls-like'],
+        'merchants' => ['Team Cherry'],
+
         
     ],
 
@@ -18,6 +20,7 @@ return[
         'status' => 'published',
         'categories' => ['Indie'],
         'tags' => ['Programming','Puzzle','Education'],
+        'merchants' => ['Thomas Hsu'],
 
     ],
 ];

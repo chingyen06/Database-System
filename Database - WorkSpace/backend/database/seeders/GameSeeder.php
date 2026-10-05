@@ -6,6 +6,7 @@ use Illuminate\Database\Seeder;
 use App\Models\Game;
 use App\Models\Category;
 use App\Models\Tag;
+use App\Models\Merchant;
 
 class GameSeeder extends Seeder
 {
@@ -43,6 +44,14 @@ class GameSeeder extends Seeder
                 $tagIds[] = $tag->id;
             }
             $game->tags()->sync($tagIds);
+
+            // Attach merchants to the game
+            $merchantIds = [];
+            foreach($gameData['merchants'] as $merchantName){
+                $merchant = Merchant::where('name', $merchantName)->firstOrFail();
+                $merchantIds[] = $merchant->id;
+            }
+            $game->merchants()->sync($merchantIds);
         }
     }
 }
