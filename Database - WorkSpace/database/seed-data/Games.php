@@ -7,7 +7,7 @@ return[
         'release_date' => '2017-02-24',
         'status' => 'published',
         'categories' => ['Adventure'],
-        'tags' => ['Metroidvania、Platformer、Souls-like'],
+        'tags' => ['Metroidvania','Platformer','Souls-like'],
         
     ],
 
@@ -17,7 +17,7 @@ return[
         'release_date' => '2026-07-17',
         'status' => 'published',
         'categories' => ['Indie'],
-        'tags' => ['Programming、Puzzle、Education']
+        'tags' => ['Programming','Puzzle','Education'],
 
     ],
 ];

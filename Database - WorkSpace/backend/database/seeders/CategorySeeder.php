@@ -12,7 +12,7 @@ class CategorySeeder extends Seeder
      */
     public function run(): void
     {
-        $categories = require 'var/www/seed-data/Category.php';
+        $categories = require '/var/www/seed-data/Categories.php';
 
         foreach($categories as $categoryData){
             Category::updateOrCreate(
