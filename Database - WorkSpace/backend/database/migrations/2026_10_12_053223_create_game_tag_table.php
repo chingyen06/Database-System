@@ -12,8 +12,21 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('game_tag', function (Blueprint $table) {
-            $table->id();
-            $table->timestamps();
+            $table->unsignedBigInteger('game_id');
+
+            $table->foreign('game_id')
+                ->references('id')
+                ->on('games')
+                ->cascadeOnDelete();
+
+            $table->unsignedBigInteger('tag_id');
+
+            $table->foreign('tag_id')
+                ->references('id')
+                ->on('tags')
+                ->cascadeOnDelete();
+
+            $table->primary(['game_id', 'tag_id']);
         });
     }
 
