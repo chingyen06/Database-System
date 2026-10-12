@@ -26,7 +26,7 @@ return new class extends Migration
                 ->on('games')
                 ->cascadeOnDelete();
 
-            $table->primary(['cart_id'], 'game_id');
+            $table->primary(['cart_id', 'game_id']);
         });
     }
 
