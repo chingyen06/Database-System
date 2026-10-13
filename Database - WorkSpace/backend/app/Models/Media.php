@@ -3,20 +3,17 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Media extends Model
 {
     protected $fillable = [
+        'game_id',
         'type',
         'url',
-        'title',
-        'alt_text',
     ];
 
     public function game(){
-        return $this->belongsToMany(Game::class, 'game_media') -> withPivot([
-            'sort_order',
-            'is_primary',
-        ]);
+        return $this->belongsTo(Game::class);
     }
 }
