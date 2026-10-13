@@ -7,57 +7,46 @@ use Illuminate\Database\Eloquent\Model;
 class Game extends Model
 {
     protected $fillable = [
+        'category_id',
         'name',
         'description',
-        'release_date',
-        'status',
+        'publish_at',
+        'sell_num',
+        'version',
+        'price',
+        'age_rate',
+        'last_update',
     ];
 
-    protected $casts = [
-        'release_date' => 'date',
+    protected $cast = [
+        'publish_at' => 'datetime',
+        'last_update' => 'datetime',
+        'sell_num' => 'integer',
+        'price' => 'decimal:2',
     ];
 
-    public function categories(){
-        return $this->belongsToMany(Category::class, 'game_categories');
-    }
-
-    public function tags(){
-        return $this->belongsToMany(Tag::class, 'game_tags');
-    }
-
-    public function merchants(){
-        return $this->belongsToMany(Merchant::class, 'game_merchants');
-    }
-
-    public function requirements(){
-        return $this->hasMany(GameRequirement::class);
-    }
-
-    public function languages(){
-        return $this->belongsToMany(Language::class, 'game_languages')->withPivot([
-            'interface_supported',
-            'subtitle_supported',
-            'audio_supported',
-        ]);
-    }
-
-    public function platforms(){
-        return $this->belongsToMany(Platform::class, 'game_platforms');
-    }
-
-    public function media(){
-        return $this->belongsToMany(Media::class, 'game_media')->withPivot([
-            'sort_order',
-            'is_primary',
-        ]);
-    }
-
-    public function prices()
+    public function category(): BelongsTo
     {
-        return $this->belongsToMany(Price::class, 'game_prices')->withPivot([
-            'is_active',
-            'starts_at',
-            'ends_at',
-        ]);
+        return $this->belongsTo(Category::class);
+    }
+
+    public function tags(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            Tag::class,
+            'game_tag',
+            'game_id',
+            'tag_id'
+        );
+    }
+
+    public function requirements(): HasMany
+    {
+        return $this->hasMany(Requirement::class);
+    }
+
+    public function media(): HasMany
+    {
+        return $this->hasMany(Media::class);
     }
 }
