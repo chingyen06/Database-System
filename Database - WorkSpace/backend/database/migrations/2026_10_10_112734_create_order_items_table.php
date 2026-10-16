@@ -12,15 +12,22 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('order_items', function (Blueprint $table) {
-            $table->unsignedBigInteger('order_id');
-            $table->unsignedBigInteger('id');
+            $table->id();
 
+            $table->unsignedBigInteger('order_id');
+            $table->unsignedBigInteger('game_id');
+            
             $table->primary(['order_id', 'id']);
 
             $table->foreign('order_id')
                 ->references('id')
                 ->on('orders')
                 ->cascadeOnDelete();
+
+            $table->foreign('game_id')
+                ->references('id')
+                ->on('games')
+                ->restrictOnDelete();
 
             $table->timestamps();
         });

@@ -52,4 +52,9 @@ class Game extends Model
     {
         return $this->hasMany(Media::class);
     }
+
+    public function orderItems(): HasMany
+    {
+        return $this->hasMany(OrderItem::class, 'game_id', 'id');
+    }
 }
