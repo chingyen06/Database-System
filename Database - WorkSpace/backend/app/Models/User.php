@@ -6,6 +6,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class User extends Authenticatable
 {
@@ -30,5 +31,20 @@ class User extends Authenticatable
             'password' => 'hashed',
             'register_date' => 'datetime',
         ];
+    }
+
+    public function player(): HasOne
+    {
+        return $this->hasOne(Player::class, 'user_id', 'id');
+    }
+
+    public function admin(): HasOne
+    {
+        return $this->hasOne(Admin::class, 'user_id', 'id');
+    }
+
+    public function merchant_member(): HasOne
+    {
+        return $this->hasOne(Merchant_member::class, 'user_id', 'id');
     }
 }
