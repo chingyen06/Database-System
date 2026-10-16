@@ -43,8 +43,8 @@ class User extends Authenticatable
         return $this->hasOne(Admin::class, 'user_id', 'id');
     }
 
-    public function merchant_member(): HasOne
+    public function merchantMember(): HasOne
     {
-        return $this->hasOne(Merchant_member::class, 'user_id', 'id');
+        return $this->hasOne(MerchantMember::class, 'user_id', 'id');
     }
 }

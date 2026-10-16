@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class Merchant_member extends Model
+class MerchantMember extends Model
 {
     protected $primaryKey = 'user_id';
 
