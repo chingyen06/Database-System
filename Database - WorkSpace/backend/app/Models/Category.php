@@ -14,6 +14,6 @@ class Category extends Model
 
     public function games(): HasMany
     {
-        return $table->hasMany(Game::class);
+        return $this->hasMany(Game::class);
     }
 }
