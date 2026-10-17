@@ -3,14 +3,14 @@
 return [
     [
         'name' => 'Team Cherry',
-        'description' => 'Independent game development studio based in Adelaide, Australia.',
-        'logo' => 'https://upload.wikimedia.org/wikipedia/en/3/3e/Team_Cherry_logo.png',
-        'website' => 'https://www.teamcherry.com.au/',
+        'description' => 'Team Cherry is a small indie games team in Adelaide, South Australia. Our mission is to build crazy and exciting worlds for you to explore and conquer.',
+        'region' => 'Australia',
+        'found_date' => '2017-02-25'
     ],
     [
         'name' => 'Thomas Hsu',
         'description' => 'Independent game developer and designer.',
-        'logo' => null,
-        'website' => null,
+        'region' => null,
+        'found_date' => '2021-04-16'
     ]
 ];

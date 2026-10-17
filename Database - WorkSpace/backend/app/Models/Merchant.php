@@ -12,7 +12,6 @@ class Merchant extends Model
         'description',
         'region',
         'found_date',
-        'bank_account',
     ];
 
     protected $cast = [

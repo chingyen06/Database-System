@@ -15,10 +15,9 @@ return new class extends Migration
             $table->id();
 
             $table->string('name');
-            $table->text('description')->nullable();
-            $table->string('region');
-            $table->date('found_date');
-            $table->string('bank_account');
+            $table->text('description');
+            $table->string('region')->nullable()
+;           $table->date('found_date')->nullable();
 
             $table->timestamps();
         });
