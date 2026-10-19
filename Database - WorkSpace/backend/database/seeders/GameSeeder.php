@@ -18,40 +18,33 @@ class GameSeeder extends Seeder
         $games = require '/var/www/seed-data/Games.php';
 
         foreach($games as $gameData){
+            $category = Category::where(
+                'name',
+                $gameData['category']
+            )->firstOrFail();
+
             $game = Game::updateOrCreate(
+                ['name' => $gameData['name']],
                 [
-                    'name' => $gameData['name']
-                ],
-                [
+                    'category_id' => $category->id,
                     'description' => $gameData['description'],
-                    'release_date' => $gameData['release_date'],
-                    'status' => $gameData['status'],
+                    'publish_at' => $gameData['publish_at'],
+                    'sell_num' => $gameData['sell_num'],
+                    'version' => $gameData['version'],
+                    'price' => $gameData['price'],
+                    'age_rate' => $gameData['age_rate'],
+                    'last_update' => $gameData['last_update'],
                 ]
             );
 
-            // Attach categories to the game
-            $categoryIds = [];
-            foreach($gameData['categories'] as $categoryName){
-                $category = Category::where('name', $categoryName)->firstOrFail();
-                $categoryIds[] = $category->id;
-            }
-            $game->categories()->sync($categoryIds);
-
-            // Attach tags to the game
             $tagIds = [];
-            foreach($gameData['tags'] as $tagName){
+            foreach($gameData['tags'] as $tagName)
+            {
                 $tag = Tag::where('name', $tagName)->firstOrFail();
                 $tagIds[] = $tag->id;
             }
-            $game->tags()->sync($tagIds);
 
-            // Attach merchants to the game
-            $merchantIds = [];
-            foreach($gameData['merchants'] as $merchantName){
-                $merchant = Merchant::where('name', $merchantName)->firstOrFail();
-                $merchantIds[] = $merchant->id;
-            }
-            $game->merchants()->sync($merchantIds);
+            $game->tags()->sync($tagIds);
         }
     }
 }

@@ -4,23 +4,26 @@ return[
     [
         'name' => 'Hollow Knight',
         'description' => 'Forge your own path in Hollow Knight! An epic action adventure through a vast ruined kingdom of insects and heroes. Explore twisting caverns, battle tainted creatures and befriend bizarre bugs, all in a classic, hand-drawn 2D style.',
-        'release_date' => '2017-02-25',
-        'status' => 'published',
-        'categories' => ['Adventure'],
-        'tags' => ['Metroidvania','Platformer','Souls-like'],
-        'merchants' => ['Team Cherry'],
-
-        
+        'publish_at' => '2017-02-25',
+        'sell_num' => 0,
+        'version' => '1.0.0',
+        'price' => 268.00,
+        'age_rate' => '12+',
+        'last_update' => null,
+        'category' => 'Adventure',
+        'tags' => ['Metroidvania', 'Platformer', 'Souls-like'],
     ],
 
     [
-        'name' => 'Database Detective',
+        'name' => 'Database Detective: Minor Crimes Division',
         'description' => 'Solve criminal cases through the power of SQL queries! Help out the city of Los Zorangeles by becoming a Database Detective in this new (unpaid) work from home opportunity.',
-        'release_date' => '2026-07-17',
-        'status' => 'published',
-        'categories' => ['Indie'],
-        'tags' => ['Programming','Puzzle','Education'],
-        'merchants' => ['Thomas Hsu'],
-
+        'publish_at' => '2026-07-17',
+        'sell_num' => 0,
+        'version' => '1.0.0',
+        'price' => 210.00,
+        'age_rate' => '0+',
+        'last_update' => null,
+        'category' => 'Indie',
+        'tags' => ['Programming', 'Puzzle', 'Education'],
     ],
 ];

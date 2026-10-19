@@ -16,8 +16,8 @@ return new class extends Migration
 
             $table->string('name');
             $table->text('description');
-            $table->string('region')->nullable()
-;           $table->date('found_date')->nullable();
+            $table->string('region')->nullable();
+            $table->date('found_date')->nullable();
 
             $table->timestamps();
         });
