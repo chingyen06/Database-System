@@ -12,6 +12,8 @@ return[
         'last_update' => null,
         'category' => 'Adventure',
         'tags' => ['Metroidvania', 'Platformer', 'Souls-like'],
+        'languages' =>['English', 'French', 'German', 'Spanish_Spain', 'Korean', 'Simplified_Chinese', 'Italian', 'Portuguese_Brazil', 'Russian', 'Japanese', 'Traditional_Chinese'],
+        'platforms' => ['windows', 'macOS', 'linux', 'nintendo_switch', 'ps4', 'xbox_one'],
     ],
 
     [
@@ -25,5 +27,7 @@ return[
         'last_update' => null,
         'category' => 'Indie',
         'tags' => ['Programming', 'Puzzle', 'Education'],
+        'languages' => ['English'],
+        'platforms' => ['windows', 'macOS', 'linux'],
     ],
 ];
