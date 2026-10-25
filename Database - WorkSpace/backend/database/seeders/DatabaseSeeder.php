@@ -16,6 +16,9 @@ class DatabaseSeeder extends Seeder
             TagSeeder::class,
             MerchantSeeder::class,
             GameSeeder::class,
+            RequirementSeeder::class,
+            MediaSeeder::class,
+            UserSeeder::class,
         ]);
     }
 }
