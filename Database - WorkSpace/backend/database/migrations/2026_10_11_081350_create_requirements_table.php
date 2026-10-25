@@ -30,8 +30,6 @@ return new class extends Migration
             $table->jsonb('others')->nullable();
 
             $table->timestamps();
-
-            $table->unique(['game_id', 'type']);
         });
     }
 

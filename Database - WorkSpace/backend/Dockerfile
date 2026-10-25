@@ -11,7 +11,7 @@ COPY vite.config.js ./
 COPY resources ./resources
 RUN npm run build
 
-FROM php:8.4-cli-alpine
+FROM php:8.4.27-cli-alpine
 WORKDIR /var/www/html
 
 RUN apk add --no-cache libpq icu-libs libzip \
