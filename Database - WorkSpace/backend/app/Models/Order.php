@@ -13,13 +13,13 @@ class Order extends Model
         'datetime',
     ];
 
-    protected $cast = [
+    protected $casts = [
         'datetime' => 'datetime'
     ];
 
     public function player(): BelongsTo
     {
-        return $this->belongsTo(Player::class, 'player_id, user_id');
+        return $this->belongsTo(Player::class, 'player_id', 'user_id');
     }
 
     public function orderItems(): HasMany
