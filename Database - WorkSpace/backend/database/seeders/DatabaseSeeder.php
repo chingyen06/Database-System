@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             RequirementSeeder::class,
             MediaSeeder::class,
             UserSeeder::class,
+            PlayerSeeder::class,
         ]);
     }
 }
