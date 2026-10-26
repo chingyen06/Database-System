@@ -12,9 +12,10 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('media', function (Blueprint $table) {
-            $table->id();
-
             $table->unsignedBigInteger('game_id');
+            $table->unsignedBigInteger('url_no');
+
+            $table->primary(['game_id', 'url_no']);
 
             $table->foreign('game_id')
                 ->references('id')

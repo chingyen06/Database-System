@@ -12,12 +12,11 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('order_items', function (Blueprint $table) {
-            $table->id();
-
             $table->unsignedBigInteger('order_id');
+            $table->unsignedBigInteger('item_no');
             $table->unsignedBigInteger('game_id');
-            
-            $table->primary(['order_id', 'id']);
+
+            $table->primary(['order_id', 'item_no']);
 
             $table->foreign('order_id')
                 ->references('id')
