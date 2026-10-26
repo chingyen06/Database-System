@@ -20,7 +20,8 @@ class DatabaseSeeder extends Seeder
             MediaSeeder::class,
             UserSeeder::class,
             PlayerSeeder::class,
-            AdminSeeder::class
+            AdminSeeder::class,
+            MerchantMemberSeeder::class,
         ]);
     }
 }
