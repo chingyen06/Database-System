@@ -14,13 +14,13 @@ class Library extends Model
 
     protected $keyType = 'int';
 
-    protected $filltable = [
+    protected $fillable = [
         'player_id',
     ];
 
     public function player(): BelongsTo
     {
-        return $this->belongsTo(Player::class, 'player_id', 'id');
+        return $this->belongsTo(Player::class, 'player_id', 'user_id');
     }
 
     public function games(): BelongsToMany

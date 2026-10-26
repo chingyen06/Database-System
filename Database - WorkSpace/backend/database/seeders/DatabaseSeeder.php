@@ -23,6 +23,7 @@ class DatabaseSeeder extends Seeder
             AdminSeeder::class,
             MerchantMemberSeeder::class,
             CartSeeder::class,
+            LibrarySeeder::class,
         ]);
     }
 }
