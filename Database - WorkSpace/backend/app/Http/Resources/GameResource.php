@@ -1,0 +1,43 @@
+<?php
+
+namespace App\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+class GameResource extends JsonResource
+{
+    /**
+     * Transform the resource into an array.
+     */
+    public function toArray(Request $request): array
+    {
+        return[
+            'id' => $this->id,
+            'name' => $this->name,
+            'description' => $this->description,
+            'publish_at' => $this->publish_at,
+            'sell_num' => $this->sell_num,
+            'version' => $this->version,
+            'price' => $this->price,
+            'age_rate' => $this->age_rate,
+            'last_update' => $this->last_update,
+
+            'category' => $this->whenLoaded('category', function (){
+                return [
+                    'id' => $this->category->id,
+                    'name' => $this->category->name,
+                ];
+            }),
+
+            'tags' => $this->whenLoaded('tags', function(){
+                return $this->tags->map(function ($tag){
+                    return[
+                        'id' => $tag->id,
+                        'name' => $tag->name,
+                    ];
+                })->values();
+            }),
+        ];
+    }
+}
