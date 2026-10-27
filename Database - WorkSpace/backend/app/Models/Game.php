@@ -21,7 +21,7 @@ class Game extends Model
         'last_update',
     ];
 
-    protected $cast = [
+    protected $casts = [
         'publish_at' => 'datetime',
         'last_update' => 'datetime',
         'sell_num' => 'integer',
