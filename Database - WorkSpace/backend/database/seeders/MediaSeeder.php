@@ -13,9 +13,14 @@ class MediaSeeder extends Seeder
     {
         $mediaList = require '/var/www/seed-data/Media.php';
 
+        if (empty($mediaList)) {
+            return;
+        }
+
         DB::transaction(function () use ($mediaList) {
             $rows = [];
             $urlNos = [];
+            $gameIds = [];
 
             foreach ($mediaList as $mediaData) {
                 $game = Game::where(
@@ -30,6 +35,7 @@ class MediaSeeder extends Seeder
                 }
 
                 $gameId = $game->id;
+                $gameIds[] = $gameId;
 
                 if (!isset($urlNos[$gameId])) {
                     $urlNos[$gameId] = 1;
@@ -44,7 +50,12 @@ class MediaSeeder extends Seeder
                     'updated_at' => now(),
                 ];
             }
-            DB::table('media')->delete();
+
+            $gameIds = array_unique($gameIds);
+
+            DB::table('media')
+                ->whereIn('game_id', $gameIds)
+                ->delete();
 
             DB::table('media')->insert($rows);
         });
