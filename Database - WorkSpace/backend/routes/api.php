@@ -8,3 +8,4 @@ use App\Http\Controllers\Api\GameController;
 Route::get('/health', [HealthController::class, 'check']);
 
 Route::get('/games', [GameController::class, 'index']);
+Route::get('/games/{id}', [GameController::class, 'show']);

@@ -38,6 +38,10 @@ class GameResource extends JsonResource
                     ];
                 })->values();
             }),
+            'requirements' => $this->whenLoaded('requirements'),
+            'media' => $this->whenLoaded('media'),
+            'languages' => $this->when(isset($this->languages), $this->languages),
+            'platforms' => $this->when(isset($this->platforms), $this->platforms),
         ];
     }
 }
