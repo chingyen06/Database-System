@@ -15,6 +15,12 @@ const router = createRouter({
       component: () => import('../views/GamesView.vue'),
     },
     {
+      path: '/games/:id',
+      name: 'game-detail',
+      component: () => import('../views/GameDetailView.vue'),
+      props: true,
+    },
+    {
       path: '/about',
       name: 'about',
       // route level code-splitting

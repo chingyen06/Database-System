@@ -1,33 +1,3 @@
-<script setup>
-import { ref, onMounted } from 'vue'
-import { api } from '@/api/client'
-
-const status = ref('尚未連線')
-const message = ref('')
-const loading = ref(true)
-const error = ref('')
-
-async function checkBackend() {
-  loading.value = true
-  error.value = ''
-
-  try {
-    const data = await api.get('/api/health')
-
-    status.value = data.status
-    message.value = data.message
-  } catch (err) {
-    error.value = err.message
-  } finally {
-    loading.value = false
-  }
-}
-
-onMounted(() => {
-  checkBackend()
-})
-</script>
-
 <template>
   <div id="app">
     <header class="site-header">
@@ -41,6 +11,8 @@ onMounted(() => {
         </div>
       </nav>
     </header>
+
+    <RouterView />
   </div>
 </template>
 

@@ -12,31 +12,39 @@ onMounted(async () => {
     }catch(err){
         error.value = `取得遊戲列表失敗 : ${err.message}`
     }finally{
-        loading.valse = false
+        loading.value = false
     }
 })
 </script>
 
 <template>
     <main class="games-page">
-        <hi>遊戲列表</hi>
+        <h1>遊戲列表</h1>
 
         <p v-if="loading">正在載入遊戲資料...</p>
         <p v-else-if="error">{{ error }}</p>
         <p v-else-if="games.length==0">目前沒有遊戲資料</p>
 
         <div v-else class="games-grid">
-            <article
+            <RouterLink
                 v-for="game in games"
-                :key="game.id"
-                class="game-card"    
+                :key="game_id"
+                :to="{ name: 'game-detail', params: {id:game.id} }"
+                class="game-card"
             >
                 <h2>{{ game.name }}</h2>
-                <p>{{ game.description || 'None' }}</p>
+                <p>{{ game.description || '暫無遊戲介紹' }}</p>
                 <p>價格 : NT$ {{ game.price }}</p>
-                <p v-if="game.category">分類 : {{ game.category.name }}</p>
-                <p v-if="game.tags?.length">標籤 : {{ game.tags.map(tag => tag.name).join('、') }}</p>
-            </article>
+
+                <p v-if="game.category">
+                    分類 : {{ game.category.name }}
+                </p>
+
+                <p v-if="game.tags?.length">
+                    標籤 : {{ game.tags.map(tag => tag.name).join('、') }}
+                </p>
+                <span class="'detail-link'">查看遊戲詳情 -></span>
+            </RouterLink>
         </div>
     </main>
 </template>
@@ -55,9 +63,20 @@ onMounted(async () => {
 }
 
 .game-card{
-    padding: 20px;
+    display: block;
+    padding:20px;
     border: 1px solid #ddd;
     border-radius: 8px;
+    color: inherit;
+    text-decoration: none;
+    transition:
+        transition 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.game-card:hover{
+    transform: translateY(-4px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0.12);
 }
 
 .game-card h2{
@@ -66,5 +85,12 @@ onMounted(async () => {
 
 .game-card p{
     overflow-wrap: anywhere;
+}
+
+.detail-link{
+    display: inline-block;
+    margin-top: 12px;
+    color: #8b5e3c;
+    font-weight: bold;
 }
 </style>
