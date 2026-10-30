@@ -6,26 +6,28 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    /**
+     * Run the migrations.
+     */
     public function up(): void
     {
         Schema::create('players', function (Blueprint $table) {
-            $table->id();
+            $table->unsignedBigInteger('user_id')->primary();
 
-            $table->foreignId('user_id')
-                ->unique()
-                ->constrained('users')
+            $table->foreign('user_id')
+                ->references('id')
+                ->on('users')
                 ->cascadeOnDelete();
 
-            $table->string('display_name', 100);
-            $table->text('avatar')->nullable();
-            $table->text('bio')->nullable();
-            $table->string('region', 100)->nullable();
-            $table->json('privacy_settings')->nullable();
+            $table->string('name');
 
             $table->timestamps();
         });
     }
 
+    /**
+     * Reverse the migrations.
+     */
     public function down(): void
     {
         Schema::dropIfExists('players');

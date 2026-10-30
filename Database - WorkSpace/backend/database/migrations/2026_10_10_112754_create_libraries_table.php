@@ -11,16 +11,17 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('game_categories', function (Blueprint $table) {
-            $table->foreignId('game_id')
-                ->constrained('games')
+        Schema::create('libraries', function (Blueprint $table) {
+            $table->unsignedBigInteger('player_id');
+
+            $table->primary('player_id');
+
+            $table->foreign('player_id')
+                ->references('user_id')
+                ->on('players')
                 ->cascadeOnDelete();
 
-            $table->foreignId('category_id')
-                ->constrained('categories')
-                ->cascadeOnDelete();
-
-            $table->primary(['game_id', 'category_id']);
+            $table->timestamps();
         });
     }
 
@@ -29,6 +30,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('game_categories');
+        Schema::dropIfExists('libraries');
     }
 };

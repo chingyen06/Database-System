@@ -11,19 +11,18 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('merchant_members', function (Blueprint $table) {
-            $table->foreignId('merchant_id')
-                ->constrained('merchants')
-                ->cascadeOnDelete();
-            $table->foreignId('user_id')
-                ->constrained('users')
+        Schema::create('admins', function (Blueprint $table) {
+            $table->unsignedBigInteger('user_id')->primary();
+
+            $table->foreign('user_id')
+                ->references('id')
+                ->on('users')
                 ->cascadeOnDelete();
 
-            $table->string('role', 50);
+            $table->string('name');
+            $table->string('level', 50);
 
             $table->timestamps();
-
-            $table->primary(['merchant_id', 'user_id']);
         });
     }
 
@@ -32,6 +31,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('merchant_members');
+        Schema::dropIfExists('admins');
     }
 };

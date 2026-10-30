@@ -1,0 +1,36 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+
+class Cart extends Model
+{
+    protected $primaryKey = 'player_id';
+
+    public $incrementing = false;
+
+    protected $keyType = 'int';
+
+    protected $fillable = [
+        'player_id',
+    ];
+
+    public function player(): BelongsTo
+    {
+        return $this->belongsTo(Player::class, 'player_id', 'id');
+    }
+
+    public function games(): BelongsToMany{
+        return $this->belongsToMany(
+            Game::class,
+            'cart_game',
+            'cart_id',
+            'game_id',
+            'player_id',
+            'id',
+        );
+    }
+}

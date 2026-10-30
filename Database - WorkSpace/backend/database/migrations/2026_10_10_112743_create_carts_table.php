@@ -11,10 +11,16 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('tags', function (Blueprint $table) {
-            $table->id();
-            $table->string('name', 100)->unique();
-            $table->text('description')->nullable();
+        Schema::create('carts', function (Blueprint $table) {
+            $table->unsignedBigInteger('player_id');
+
+            $table->primary('player_id');
+
+            $table->foreign('player_id')
+                ->references('user_id')
+                ->on('players')
+                ->cascadeOnDelete();
+
             $table->timestamps();
         });
     }
@@ -24,6 +30,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('tags');
+        Schema::dropIfExists('carts');
     }
 };

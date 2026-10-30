@@ -11,7 +11,7 @@ COPY vite.config.js ./
 COPY resources ./resources
 RUN npm run build
 
-FROM php:8.4-cli-alpine
+FROM php:8.4.27-cli-alpine
 WORKDIR /var/www/html
 
 RUN apk add --no-cache libpq icu-libs libzip \
@@ -25,7 +25,7 @@ COPY . .
 COPY --from=assets /app/public/build ./public/build
 
 RUN composer dump-autoload --optimize --no-dev \
-    && chown -R www-data:www-data storage bootstrap/cache database
+    && chown -R www-data:www-data app storage bootstrap/cache database
 
 USER www-data
 EXPOSE 8000

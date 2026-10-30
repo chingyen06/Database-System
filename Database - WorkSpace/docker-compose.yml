@@ -34,6 +34,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
     volumes:
       - ./.env:/var/www/html/.env
+      - ./database/seed-data:/var/www/seed-data
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     depends_on:

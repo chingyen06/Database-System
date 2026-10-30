@@ -18,6 +18,7 @@
 ```
 Database - WorkSpace/
 ├── docker-compose.yml   # 管理所有服務
+├── architecture.md      # 系統架構、ER 實體關係與設計手冊
 ├── .env.example         # 環境變數範本（複製成 .env 使用）
 ├── backend/             # Laravel 後端
 │   ├── Dockerfile
