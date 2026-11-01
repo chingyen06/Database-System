@@ -21,8 +21,16 @@ class GameController extends Controller
             ])
             ->when($request->filled('search'), function ($query) use ($request) {
                 $search = $request->input('search');
-
                 $query->where('name', 'ILIKE', "%{$search}%");
+            })
+            ->when($request->filled('category_id'), function ($query) use ($request) {
+                $query->where('category_id', $request->input('category_id'));
+            })
+            ->when($request->filled('tag_id'), function ($query) use ($request) {
+                $tagId = $request->input('tag_id');
+                $query->whereHas('tags', function ($tagQuery) use ($tagId) {
+                    $tagQuery->where('tags.id', $tagId);
+                });
             })
             ->get([
                 'id',
