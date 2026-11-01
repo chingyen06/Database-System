@@ -14,6 +14,17 @@ class GameController extends Controller
 {
     public function index(Request $request): AnonymousResourceCollection
     {
+        $sort = $request->input('sort', 'latest');
+
+        [$sortColumn, $sortDirection] = match ($sort){
+            'price_asc' => ['price', 'asc'],
+            'price_desc' => ['price', 'desc'],
+            'latest' => ['publish_at', 'desc'],
+            'oldest' => ['publish_at', 'asc'],
+            'popular' => ['sell_num', 'desc'],
+            default => ['publish_at', 'desc'],
+        };
+
         $games = Game::query()
             ->with([
                 'category:id,name',
