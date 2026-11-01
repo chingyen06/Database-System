@@ -32,9 +32,9 @@ export const useGameStore = defineStore('games', {
       }
     },
 
-    fetchGames() {
+    fetchGames(search = '') {
       return this.run(async () => {
-        this.games = await repository.getAll()
+        this.games = await repository.getAll(search)
       }, '取得遊戲列表失敗')
     },
 

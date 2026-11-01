@@ -7,17 +7,23 @@ use App\Http\Resources\GameResource;
 use App\Models\Game;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class GameController extends Controller
 {
-    public function index(): AnonymousResourceCollection
+    public function index(Request $request): AnonymousResourceCollection
     {
         $games = Game::query()
             ->with([
                 'category:id,name',
                 'tags:id,name',
             ])
+            ->when($request->filled('search'), function ($query) use ($request) {
+                $search = $request->input('search');
+
+                $query->where('name', 'ILIKE', "%{$search}%");
+            })
             ->get([
                 'id',
                 'category_id',
@@ -30,6 +36,7 @@ class GameController extends Controller
                 'age_rate',
                 'last_update',
             ]);
+
         return GameResource::collection($games);
     }
 
