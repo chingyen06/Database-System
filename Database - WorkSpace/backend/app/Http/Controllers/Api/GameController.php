@@ -147,4 +147,30 @@ class GameController extends Controller
 
         return new GameResource($game);
     }
+
+    public function featured(): AnonymousResourceCollection
+    {
+        $games = Game::query()
+            ->with([
+                'category:id,name',
+                'tags:id,name',
+            ])
+           ->orderByDesc('sell_num')
+           ->orderBy('id')
+           ->limit(5)
+            ->get([
+                'id',
+                'category_id',
+                'name',
+                'description',
+                'publish_at',
+                'sell_num',
+                'version',
+                'price',
+                'age_rate',
+                'last_update',
+            ]);
+
+        return GameResource::collection($games);
+    }
 }
