@@ -29,6 +29,7 @@ class GameController extends Controller
             ->with([
                 'category:id,name',
                 'tags:id,name',
+                'media',
             ])
             ->when($request->filled('search'), function ($query) use ($request) {
                 $search = $request->input('search');
