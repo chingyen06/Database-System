@@ -17,9 +17,24 @@ class GameController extends Controller
         $validdated = $request->validate([
             'page' => 'sometimes|integer|min:1',
             'per_page' => 'sometimes|integer|min:1|max:100',
+            'min_price' => 'sometimes|numeric|min:0',
+            'max_price' => 'sometimes|numeric|min:0|gte:min_price',
+            'exclude_free' => 'sometimes|boolean',
+            'language' => 'sometimes|string|max:100',
+            'platform' => 'sometimes|string|max:100',
         ]);
 
         $perPage = $validdated['per_page'] ?? 10;
+
+        if($request->has('exclude_free')){
+            $request->merge([
+                'exclude_free' =>filter_var(
+                    $request->query('exclude_free'),
+                    FILTER_VALIDATE_BOOLEAN,
+                    FILTER_NULL_ON_FAILURE
+                ),
+            ]);
+        }
 
         $sort = $request->input('sort', 'latest');
 
@@ -49,6 +64,35 @@ class GameController extends Controller
                 $tagId = $request->input('tag_id');
                 $query->whereHas('tags', function ($tagQuery) use ($tagId) {
                     $tagQuery->where('tags.id', $tagId);
+                });
+            })
+            ->when(isset($validated['min_price']), function ($query) use ($validated) {
+                $query->where('price', '>=', $validated['min_price']);
+            })
+            ->when(isset($validated['max_price']), function ($query) use ($validated) {
+                $query->where('price', '<=', $validated['max_price']);
+            })
+            ->when($validated['exclude_free'] ?? false, function ($query){
+                $query->where('price', '>', 0);
+            })
+            ->when($request->filled('language'), function ($query) use ($request) {
+                $language = $request->input('language');
+                
+                $query->whereExists(function ($subquery) use ($language){
+                    $subquery->selectRaw('1')
+                        ->from('game_languages')
+                        ->whereColumn('game_languages.game_id', 'games.id')
+                        ->where('game_languages.language', $language);
+                });
+            })
+            ->when($request->filled('platform'), function ($query) use ($request){
+                $platform = $request->input('platform');
+
+                $query->whereExists(function ($subquery) use ($platform){
+                    $subquery->selectRaw('1')
+                        ->from('game_platforms')
+                        ->whereColumn('game_platforms.game_id', 'games.id')
+                        ->where('game_platforms.platform', $platform);
                 });
             })
             ->orderBy($sortColumn, $sortDirection)
