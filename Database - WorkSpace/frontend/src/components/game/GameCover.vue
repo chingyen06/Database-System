@@ -1,13 +1,20 @@
 <script setup>
+import { computed, ref, watch } from 'vue'
 import placeholder from '../../assets/cover-placeholder.svg'
 
-defineProps({
+const props = defineProps({
   name: { type: String, default: '' },
+  src: { type: String, default: '' },
 })
+
+const failed = ref(false)
+watch(() => props.src, () => (failed.value = false))
+
+const url = computed(() => (props.src && !failed.value ? props.src : placeholder))
 </script>
 
 <template>
-  <img class="cover" :src="placeholder" :alt="`${name} 遊戲圖片`" />
+  <img class="cover" :src="url" :alt="`${name} 遊戲圖片`" loading="lazy" @error="failed = true" />
 </template>
 
 <style scoped>

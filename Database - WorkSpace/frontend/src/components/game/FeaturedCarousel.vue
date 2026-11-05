@@ -39,11 +39,13 @@ onBeforeUnmount(() => clearInterval(timer))
     </button>
 
     <RouterLink :to="{ name: 'game-detail', params: { id: current.id } }" class="capsule">
-      <div class="cover"><GameCover :name="current.name" /></div>
+      <div class="cover"><GameCover :name="current.name" :src="current.headerImage" /></div>
       <div class="info">
         <h2>{{ current.name }}</h2>
         <p class="category">{{ current.categoryName }}</p>
-        <p class="desc">{{ current.shortDescription(120) }}</p>
+        <div class="shots">
+          <img v-for="m in current.gallery.filter((x) => !x.isVideo).slice(0, 4)" :key="m.url" :src="m.thumbnail" alt="" />
+        </div>
         <TagChips :tags="current.tagNames" />
         <GamePrice :game="current" class="price" />
       </div>
@@ -70,13 +72,13 @@ onBeforeUnmount(() => clearInterval(timer))
 .capsule {
   display: flex;
   aspect-ratio: 1168 / 468;
-  background: linear-gradient(to bottom, #2a475e, #1b2d3f);
+  background: rgba(0, 0, 0, 0.2);
   color: var(--text);
   box-shadow: 0 0 12px rgba(0, 0, 0, 0.5);
 }
 
 .cover {
-  flex: 0 0 66%;
+  flex: 0 0 70%;
   min-width: 0;
 }
 
@@ -106,16 +108,18 @@ h2 {
   font-size: 12px;
 }
 
-.desc {
-  margin: 0;
-  color: var(--text-dim);
-  font-size: 12px;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 6;
-  line-clamp: 6;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+.shots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+}
+
+.shots img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
 }
 
 .price {
@@ -124,7 +128,7 @@ h2 {
 }
 
 .info {
-  background: linear-gradient(to bottom, #3a6d8c 0%, #1b3b52 100%);
+  background: linear-gradient(to bottom, #213851 0%, #172a3f 100%);
 }
 
 .arrow {
@@ -171,21 +175,21 @@ h2 {
 }
 
 .dot {
-  width: 15px;
-  height: 9px;
+  width: 11px;
+  height: 6px;
   padding: 0;
   border: 0;
   border-radius: 2px;
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.25);
   cursor: pointer;
 }
 
 .dot.active {
-  background: var(--accent);
+  background: #fff;
 }
 
 /* 視窗較窄時箭頭放在圖片兩側 */
-@media (max-width: 1100px) {
+@media (max-width: 1260px) {
   .arrow.left {
     right: auto;
     left: 0;

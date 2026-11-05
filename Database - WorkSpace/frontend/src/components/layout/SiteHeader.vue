@@ -1,57 +1,170 @@
+<script setup>
+import { onMounted } from 'vue'
+import logo from '../../assets/forge-logo.png'
+import { useGameStore } from '../../stores/gameStore'
+import { GLOBAL_MENU } from '../../config/storeNav'
+import NavItem from '../common/NavItem.vue'
+import StoreNav from './StoreNav.vue'
+
+const store = useGameStore()
+
+onMounted(() => store.fetchCatalog())
+</script>
+
 <template>
   <header class="site-header">
-    <div class="topbar">
-      <RouterLink to="/" class="brand">FORGE</RouterLink>
+    <div class="global"><div class="topbar">
+      <RouterLink to="/" class="brand">
+        <img :src="logo" alt="FORGE" class="logo" />
+        <span>FORGE</span>
+      </RouterLink>
+
       <nav class="menu">
-        <RouterLink to="/" class="menu-link" exact-active-class="active">商店</RouterLink>
-        <RouterLink to="/games" class="menu-link" active-class="active">遊戲列表</RouterLink>
+        <div v-for="entry in GLOBAL_MENU" :key="entry.label" class="menu-entry">
+          <RouterLink v-if="entry.to" :to="entry.to" class="menu-link" exact-active-class="active">
+            {{ entry.label }}
+          </RouterLink>
+          <span v-else class="menu-link disabled">{{ entry.label }}<small> (need backend)</small></span>
+
+          <div v-if="entry.children" class="submenu">
+            <NavItem v-for="child in entry.children" :key="child.label" :item="child" />
+          </div>
+        </div>
       </nav>
-    </div>
+
+      <div class="account">
+        <span>購物車 (need backend)</span>
+        <span>註冊 (need backend)</span>
+        <span>登入 (need backend)</span>
+      </div>
+    </div></div>
+
+    <StoreNav />
   </header>
 </template>
 
 <style scoped>
-.site-header {
+.global {
   background: #171d25;
 }
 
 .topbar {
-  max-width: var(--content-width);
+  position: relative;
+  width: min(var(--content-width), 100% - 32px);
   margin: 0 auto;
   height: 104px;
-  padding: 0 16px;
   display: flex;
-  align-items: center;
-  gap: 32px;
+  align-items: flex-start;
+  gap: 24px;
 }
 
 .brand {
-  color: var(--text-bright);
-  font-size: 34px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 176px;
+  height: 74px;
+  margin-top: 0;
+  color: #c6d4df;
+  font-size: 26px;
   font-weight: bold;
-  letter-spacing: 8px;
+  letter-spacing: 5px;
+}
+
+.logo {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  filter: invert(1);
+  mix-blend-mode: screen;
 }
 
 .menu {
   display: flex;
-  gap: 14px;
-  align-self: flex-end;
-  padding-bottom: 34px;
+  gap: 0;
+  padding-top: 45px;
+}
+
+.menu-entry {
+  position: relative;
 }
 
 .menu-link {
-  padding: 0 4px 2px;
-  color: var(--text-bright);
-  font-size: 14px;
-  border-bottom: 2px solid transparent;
+  display: block;
+  padding: 0 7px 7px;
+  color: #dcdedf;
+  font-size: 16px;
+  font-weight: 500;
 }
 
-.menu-link:hover {
-  color: #1a9fff;
+.menu-link .nb,
+.menu-link small {
+  font-size: 11px;
+  color: #8f98a0;
 }
 
 .menu-link.active {
   color: #1a9fff;
-  border-bottom-color: #1a9fff;
+}
+
+.menu-link.disabled {
+  cursor: default;
+}
+
+.submenu {
+  position: absolute;
+  top: 100%;
+  left: -8px;
+  z-index: 40;
+  display: none;
+  min-width: 170px;
+  padding: 6px 0;
+  background: #3d4450;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+}
+
+.menu-entry:hover .submenu {
+  display: block;
+}
+
+.submenu :deep(.nav-item) {
+  padding: 6px 14px;
+  color: #dcdedf;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.submenu :deep(a.nav-item):hover {
+  background: #dcdedf;
+  color: #171d25;
+}
+
+.account {
+  position: absolute;
+  top: 6px;
+  right: 0;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: #b8b6b4;
+  font-size: 11px;
+}
+
+.install {
+  padding: 0 10px;
+  line-height: 19px;
+  background: linear-gradient(to right, #5c7e10, #4d6d0e);
+  color: #d2efa9;
+  border-radius: 2px;
+}
+
+@media (max-width: 900px) {
+  .menu {
+    display: none;
+  }
+
+  .account {
+    display: none;
+  }
 }
 </style>

@@ -1,7 +1,9 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useGameStore } from '../stores/gameStore'
+import MediaGallery from '../components/game/MediaGallery.vue'
 import GameCover from '../components/game/GameCover.vue'
+import PlatformIcons from '../components/game/PlatformIcons.vue'
 import TagChips from '../components/game/TagChips.vue'
 import StatusMessage from '../components/common/StatusMessage.vue'
 
@@ -28,12 +30,17 @@ watch(
 </script>
 
 <template>
-  <div class="page">
+  <div class="page wide">
     <nav class="breadcrumb">
-      <RouterLink to="/">首頁</RouterLink>
-      <span>&gt;</span>
-      <RouterLink to="/games">遊戲列表</RouterLink>
+      <RouterLink to="/games">所有遊戲</RouterLink>
       <template v-if="store.current">
+        <span>&gt;</span>
+        <RouterLink
+          v-if="store.current.category"
+          :to="{ name: 'games', query: { category_id: store.current.category.id } }"
+        >
+          {{ store.current.categoryName }} 遊戲
+        </RouterLink>
         <span>&gt;</span>
         <span>{{ store.current.name }}</span>
       </template>
@@ -42,40 +49,56 @@ watch(
     <StatusMessage :loading="store.loading" :error="store.error" />
 
     <template v-if="!store.loading && !store.error && store.current">
-      <h1>{{ store.current.name }}</h1>
+      <div class="title-row">
+        <h1>{{ store.current.name }}</h1>
+      </div>
 
       <div class="top">
-        <div class="cover"><GameCover :name="store.current.name" /></div>
+        <MediaGallery :media="store.current.gallery" :name="store.current.name" />
 
         <aside class="summary">
-          <div class="header-img"><GameCover :name="store.current.name" /></div>
+          <div class="header-img">
+            <GameCover :name="store.current.name" :src="store.current.headerImage" />
+          </div>
           <p class="snippet">{{ store.current.shortDescription(150) }}</p>
 
           <dl class="details">
-            <dt>價格：</dt><dd>{{ store.current.priceText }}</dd>
             <dt>發行日期：</dt><dd>{{ store.current.publishDateText }}</dd>
-            <dt>最後更新：</dt><dd>{{ store.current.lastUpdateText }}</dd>
-            <dt>分類：</dt><dd>{{ store.current.categoryName || '—' }}</dd>
-            <dt>版本：</dt><dd>{{ store.current.version || '—' }}</dd>
-            <dt>年齡分級：</dt><dd>{{ store.current.ageRate || '—' }}</dd>
-            <dt>銷售量：</dt><dd>{{ store.current.sellNum.toLocaleString() }}</dd>
-            <template v-if="store.current.platforms.length">
-              <dt>支援平台：</dt><dd>{{ store.current.platformNames.join('、') }}</dd>
-            </template>
+            <dt>開發人員：</dt><dd class="muted">(need backend)</dd>
+            <dt>發行商：</dt><dd class="muted">(need backend)</dd>
           </dl>
 
           <div v-if="store.current.tagNames.length" class="tags">
-            <div class="tags-label">此遊戲的標籤：</div>
+            <div class="tags-label">使用者為此產品所選用的熱門標籤：</div>
             <TagChips :tags="store.current.tagNames" />
           </div>
         </aside>
       </div>
+
+      <div class="buy">
+        <PlatformIcons :platforms="store.current.platforms" class="buy-icons" />
+        <h2>購買 {{ store.current.name }}</h2>
+        <div class="buy-row">
+          <span class="buy-platforms" />
+          <span class="buy-price">{{ store.current.priceText }}</span>
+          <button class="buy-btn" type="button" disabled>加入購物車 (need backend)</button>
+        </div>
+      </div>
+
+      <section class="strip">
+        <h3>評論 (need backend)</h3>
+      </section>
 
       <div class="body">
         <div class="main">
           <section class="block">
             <h2 class="section-title ruled">關於此遊戲</h2>
             <p class="about">{{ store.current.description || '暫無遊戲介紹' }}</p>
+          </section>
+
+          <section class="block">
+            <h2 class="section-title ruled">成人內容說明</h2>
+            <p class="about">年齡分級：{{ store.current.ageRate || '—' }}</p>
           </section>
 
           <section v-if="groups.length" class="block">
@@ -92,7 +115,14 @@ watch(
               </button>
             </div>
             <div class="req-grid">
-              <div v-for="[label, req] in [['最低配備', activeGroup.minimum], ['建議配備', activeGroup.recommended]]" :key="label" class="req">
+              <div
+                v-for="[label, req] in [
+                  ['最低配備', activeGroup.minimum],
+                  ['建議配備', activeGroup.recommended],
+                ]"
+                :key="label"
+                class="req"
+              >
                 <strong>{{ label }}:</strong>
                 <ul v-if="req">
                   <li v-for="[name, value] in req.rows" :key="name">
@@ -103,15 +133,30 @@ watch(
               </div>
             </div>
           </section>
+
+          <section class="block">
+            <h2 class="section-title ruled">{{ store.current.name }} 的顧客評論 (need backend)</h2>
+            <p class="req-empty">擁有此遊戲的玩家可撰寫、修改或刪除自己的評論 (need backend)</p>
+          </section>
         </div>
 
-        <aside v-if="store.current.languages.length" class="side">
-          <div class="panel">
-            <div class="panel-title">支援語言：</div>
+        <aside class="side">
+          <div v-if="store.current.languages.length" class="panel">
+            <div class="panel-title">語言：</div>
             <ul class="lang-list">
               <li v-for="lang in store.current.languageNames" :key="lang">{{ lang }}</li>
             </ul>
           </div>
+
+          <div class="panel">
+            <div class="panel-title">版本資訊</div>
+            <dl class="details">
+              <dt>版本：</dt><dd>{{ store.current.version || '—' }}</dd>
+              <dt>最後更新：</dt><dd>{{ store.current.lastUpdateText }}</dd>
+              <dt>銷售量：</dt><dd>{{ store.current.sellNum.toLocaleString() }}</dd>
+            </dl>
+          </div>
+
         </aside>
       </div>
     </template>
@@ -119,6 +164,16 @@ watch(
 </template>
 
 <style scoped>
+.buy {
+  position: relative;
+}
+
+.buy-icons {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+
 .breadcrumb {
   display: flex;
   flex-wrap: wrap;
@@ -135,23 +190,25 @@ watch(
   color: var(--text-bright);
 }
 
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
 h1 {
   font-size: 26px;
   line-height: 32px;
-  margin-bottom: 14px;
 }
 
 .top {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 375px;
-  gap: 16px;
+  gap: 40px;
+  padding-left: 5px;
   margin-bottom: 28px;
   align-items: start;
-}
-
-.cover {
-  aspect-ratio: 824 / 464;
-  background: rgba(0, 0, 0, 0.2);
 }
 
 .summary {
@@ -164,7 +221,7 @@ h1 {
 
 .snippet {
   margin: 10px 0 14px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -190,16 +247,80 @@ h1 {
   overflow-wrap: anywhere;
 }
 
+.details dd.muted {
+  color: #56707f;
+}
+
 .tags-label {
   margin-bottom: 6px;
   font-size: 12px;
   color: #556772;
 }
 
+.buy {
+  margin-bottom: 20px;
+  padding: 16px 16px 20px;
+  background: linear-gradient(-60deg, rgba(226, 244, 255, 0.3) 5%, rgba(84, 107, 115, 0.3) 95%);
+}
+
+.buy h2 {
+  margin-bottom: 14px;
+  font-size: 21px;
+  font-weight: 400;
+}
+
+.buy-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.buy-platforms {
+  flex: 1;
+  color: #8f98a0;
+  font-size: 12px;
+}
+
+.buy-price {
+  padding: 0 12px;
+  line-height: 32px;
+  background: #000;
+  color: #fff;
+  font-size: 14px;
+}
+
+.buy-btn {
+  padding: 0 14px;
+  line-height: 32px;
+  border: 0;
+  border-radius: 2px;
+  background: linear-gradient(to right, #75b022 5%, #588a1b 95%);
+  color: #d2efa9;
+  font-size: 12px;
+}
+
+.buy-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.strip {
+  margin-bottom: 8px;
+  padding: 10px 16px;
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.strip h3 {
+  color: #8f98a0;
+  font-size: 13px;
+}
+
 .body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 375px;
-  gap: 16px;
+  gap: 40px;
+  padding-left: 5px;
+  margin-top: 20px;
   align-items: start;
 }
 
@@ -212,6 +333,7 @@ h1 {
 }
 
 .panel {
+  margin-bottom: 8px;
   padding: 10px 12px;
   background: rgba(0, 0, 0, 0.2);
 }

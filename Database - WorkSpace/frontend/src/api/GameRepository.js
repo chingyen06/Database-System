@@ -9,17 +9,16 @@ export class GameRepository {
     this.client = client
   }
 
-  async getAll(search = '') {
+  async getAll({ search = '', categoryId = '', tagId = '', sort = '' } = {}) {
     const params = new URLSearchParams()
 
-    if (search.trim()) {
-      params.append('search', search.trim())
-    }
+    if (search.trim()) params.append('search', search.trim())
+    if (categoryId) params.append('category_id', categoryId)
+    if (tagId) params.append('tag_id', tagId)
+    if (sort) params.append('sort', sort)
 
     const query = params.toString()
-    const url = `/api/games${query ? `?${query}` : ''}`
-
-    const response = await this.client.get(url)
+    const response = await this.client.get(`/api/games${query ? `?${query}` : ''}`)
 
     return response.data.map((data) => Game.fromApi(data))
   }

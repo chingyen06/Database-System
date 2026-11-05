@@ -1,6 +1,16 @@
 <script setup>
+import { watch } from 'vue'
+import { useRoute } from 'vue-router'
 import SiteHeader from './components/layout/SiteHeader.vue'
 import SiteFooter from './components/layout/SiteFooter.vue'
+
+const route = useRoute()
+
+watch(
+  () => route.name,
+  (name) => document.body.classList.toggle('plain-bg', name !== 'home'),
+  { immediate: true },
+)
 </script>
 
 <template>

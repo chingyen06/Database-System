@@ -1,4 +1,5 @@
 import { Requirement } from './Requirement'
+import { Media } from './Media'
 
 const LANGUAGE_LABELS = {
   English: '英文',
@@ -48,12 +49,21 @@ export class Game {
     this.category = data.category ?? null
     this.tags = data.tags ?? []
     this.requirements = (data.requirements ?? []).map((r) => new Requirement(r))
+    this.media = (data.media ?? []).map((m) => new Media(m)).sort((a, b) => a.order - b.order)
     this.languages = data.languages ?? []
     this.platforms = data.platforms ?? []
   }
 
   static fromApi(data) {
     return new Game(data)
+  }
+
+  get headerImage() {
+    return this.media.find((m) => !m.isVideo)?.url ?? ''
+  }
+
+  get gallery() {
+    return this.media.filter((m) => m.thumbnail)
   }
 
   get categoryName() {

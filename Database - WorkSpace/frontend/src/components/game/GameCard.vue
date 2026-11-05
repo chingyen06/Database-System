@@ -10,7 +10,7 @@ defineProps({
 
 <template>
   <RouterLink :to="{ name: 'game-detail', params: { id: game.id } }" class="card">
-    <GameCover :name="game.name" />
+    <GameCover :name="game.name" :src="game.headerImage" />
     <span v-if="game.categoryName" class="label">{{ game.categoryName }}</span>
     <GamePrice :game="game" class="price" />
   </RouterLink>

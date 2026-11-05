@@ -2,7 +2,7 @@
 import { Game } from '../../models/Game'
 import GameCover from './GameCover.vue'
 import GamePrice from './GamePrice.vue'
-import TagChips from './TagChips.vue'
+import PlatformIcons from './PlatformIcons.vue'
 
 defineProps({
   game: { type: Game, required: true },
@@ -11,12 +11,11 @@ defineProps({
 
 <template>
   <RouterLink :to="{ name: 'game-detail', params: { id: game.id } }" class="row">
-    <div class="cover"><GameCover :name="game.name" /></div>
+    <div class="cover"><GameCover :name="game.name" :src="game.headerImage" /></div>
     <div class="info">
       <h3>{{ game.name }}</h3>
       <div class="sub">
-        <span v-if="game.categoryName" class="category">{{ game.categoryName }}</span>
-        <TagChips :tags="game.tagNames" />
+        <PlatformIcons :platforms="game.platforms" />
       </div>
     </div>
     <div class="date">{{ game.publishDateText }}</div>
@@ -28,7 +27,7 @@ defineProps({
 .row {
   display: flex;
   align-items: center;
-  height: 71px;
+  height: 72px;
   margin-bottom: 2px;
   background: rgba(0, 0, 0, 0.2);
   color: var(--text);
@@ -36,13 +35,13 @@ defineProps({
 }
 
 .row:hover {
-  background: var(--bg-hover);
+  background: #2a475e;
 }
 
 .cover {
-  flex: 0 0 184px;
-  width: 184px;
-  height: 69px;
+  flex: 0 0 186px;
+  width: 186px;
+  height: 70px;
   margin-left: 1px;
   overflow: hidden;
 }
@@ -55,6 +54,8 @@ defineProps({
 
 h3 {
   font-size: 16px;
+  font-weight: 300;
+  color: #c6d4df;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -73,7 +74,7 @@ h3 {
 }
 
 .date {
-  flex: 0 0 100px;
+  flex: 0 0 110px;
   text-align: right;
   color: #6580a5;
   font-size: 12px;
@@ -82,7 +83,7 @@ h3 {
 .price {
   flex: 0 0 120px;
   text-align: right;
-  padding-right: 8px;
+  padding-right: 12px;
 }
 
 @media (max-width: 700px) {
