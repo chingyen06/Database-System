@@ -63,7 +63,7 @@ onMounted(() => store.fetchCatalog())
   align-items: center;
   gap: 10px;
   width: 176px;
-  height: 74px;
+  height: 104px;
   margin-top: 0;
   color: #c6d4df;
   font-size: 26px;
@@ -82,16 +82,21 @@ onMounted(() => store.fetchCatalog())
 .menu {
   display: flex;
   gap: 0;
-  padding-top: 45px;
+  height: 104px;
+  align-items: center;
 }
 
 .menu-entry {
   position: relative;
+  display: flex;
+  align-items: center;
+  height: 104px;
 }
 
 .menu-link {
   display: block;
-  padding: 0 7px 7px;
+  padding: 0 7px;
+  line-height: 24px;
   color: #dcdedf;
   font-size: 16px;
   font-weight: 500;
@@ -113,7 +118,7 @@ onMounted(() => store.fetchCatalog())
 
 .submenu {
   position: absolute;
-  top: 100%;
+  top: 70px;
   left: -8px;
   z-index: 40;
   display: none;
