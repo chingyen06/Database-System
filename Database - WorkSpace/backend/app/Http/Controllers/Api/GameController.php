@@ -14,6 +14,13 @@ class GameController extends Controller
 {
     public function index(Request $request): AnonymousResourceCollection
     {
+        $validdated = $request->validate([
+            'page' => 'sometimes|integer|min:1',
+            'per_page' => 'sometimes|integer|min:1|max:100',
+        ]);
+
+        $perPage = $validdated['per_page'] ?? 10;
+
         $sort = $request->input('sort', 'latest');
 
         [$sortColumn, $sortDirection] = match ($sort){
@@ -44,7 +51,9 @@ class GameController extends Controller
                     $tagQuery->where('tags.id', $tagId);
                 });
             })
-            ->get([
+            ->orderBy($sortColumn, $sortDirection)
+            ->orderBy('id', 'asc')
+            ->paginate($perPage, [
                 'id',
                 'category_id',
                 'name',
@@ -55,7 +64,8 @@ class GameController extends Controller
                 'price',
                 'age_rate',
                 'last_update',
-            ]);
+            ])
+            ->withQueryString();
 
         return GameResource::collection($games);
     }
@@ -91,6 +101,6 @@ class GameController extends Controller
                     ->all()
             );
 
-            return new GameResource($game);
+        return new GameResource($game);
     }
 }
