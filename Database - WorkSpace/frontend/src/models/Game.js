@@ -47,6 +47,7 @@ export class Game {
     this.ageRate = data.age_rate ?? ''
     this.lastUpdate = data.last_update ?? null
     this.category = data.category ?? null
+    this.merchant = data.merchant ?? null
     this.tags = data.tags ?? []
     this.requirements = (data.requirements ?? []).map((r) => new Requirement(r))
     this.media = (data.media ?? []).map((m) => new Media(m)).sort((a, b) => a.order - b.order)
@@ -68,6 +69,10 @@ export class Game {
 
   get categoryName() {
     return this.category?.name ?? ''
+  }
+
+  get merchantName() {
+    return this.merchant?.name ?? '尚未提供'
   }
 
   get tagNames() {

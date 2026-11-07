@@ -14,18 +14,6 @@ class GameController extends Controller
 {
     public function index(Request $request): AnonymousResourceCollection
     {
-        $validdated = $request->validate([
-            'page' => 'sometimes|integer|min:1',
-            'per_page' => 'sometimes|integer|min:1|max:100',
-            'min_price' => 'sometimes|numeric|min:0',
-            'max_price' => 'sometimes|numeric|min:0|gte:min_price',
-            'exclude_free' => 'sometimes|boolean',
-            'language' => 'sometimes|string|max:100',
-            'platform' => 'sometimes|string|max:100',
-        ]);
-
-        $perPage = $validdated['per_page'] ?? 10;
-
         if($request->has('exclude_free')){
             $request->merge([
                 'exclude_free' =>filter_var(
@@ -35,6 +23,18 @@ class GameController extends Controller
                 ),
             ]);
         }
+
+        $validated = $request->validate([
+            'page' => 'sometimes|integer|min:1',
+            'per_page' => 'sometimes|integer|min:1|max:100',
+            'min_price' => 'sometimes|numeric|min:0',
+            'max_price' => 'sometimes|numeric|min:0|gte:min_price',
+            'exclude_free' => 'sometimes|boolean',
+            'language' => 'sometimes|string|max:100',
+            'platform' => 'sometimes|string|max:100',
+        ]);
+
+        $perPage = $validated['per_page'] ?? 10;
 
         $sort = $request->input('sort', 'latest');
 
@@ -52,6 +52,7 @@ class GameController extends Controller
                 'category:id,name',
                 'tags:id,name',
                 'media',
+                'merchant:id,name',
             ])
             ->when($request->filled('search'), function ($query) use ($request) {
                 $search = $request->input('search');
@@ -108,6 +109,7 @@ class GameController extends Controller
                 'price',
                 'age_rate',
                 'last_update',
+                'merchant_id',
             ])
             ->withQueryString();
 
@@ -122,6 +124,7 @@ class GameController extends Controller
                 'tags:id,name',
                 'requirements',
                 'media',
+                'merchant:id,name',
             ])
             ->findOrFail($id);
 

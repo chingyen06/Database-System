@@ -64,8 +64,7 @@ watch(
 
           <dl class="details">
             <dt>發行日期：</dt><dd>{{ store.current.publishDateText }}</dd>
-            <dt>開發人員：</dt><dd class="muted">(need backend)</dd>
-            <dt>發行商：</dt><dd class="muted">(need backend)</dd>
+            <dt>商家：</dt><dd>{{ store.current.merchantName || '尚未提供' }}</dd>
           </dl>
 
           <div v-if="store.current.tagNames.length" class="tags">

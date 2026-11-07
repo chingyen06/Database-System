@@ -14,12 +14,12 @@ class Merchant extends Model
         'found_date',
     ];
 
-    protected $cast = [
+    protected $casts = [
         'found_date' => 'date',
     ];
 
     public function games(): HasMany
     {
-        return $this->hasMany(MerchantMember::class);
+        return $this->hasMany(Game::class, 'merchant_id');
     }
 }

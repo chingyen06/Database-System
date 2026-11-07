@@ -42,6 +42,13 @@ class GameResource extends JsonResource
             'media' => $this->whenLoaded('media'),
             'languages' => $this->when(isset($this->languages), $this->languages),
             'platforms' => $this->when(isset($this->platforms), $this->platforms),
+            'merchant' => $this->whenLoaded('merchant', fn() => $this->merchant
+                ? [
+                    'id' => $this->merchant->id,
+                    'name' => $this->merchant->name,
+                ]
+                : null
+            ),
         ];
     }
 }

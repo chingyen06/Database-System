@@ -22,6 +22,11 @@ return new class extends Migration
                 ->on('categories')
                 ->restrictOnDelete();
 
+            $table->foreignId('merchant_id')
+                ->nullable()
+                ->constrained('merchants')
+                ->restrictOnDelete();
+
             $table->string('name');
             $table->text('description')->nullable();
             $table->timestamp('publish_at');

@@ -19,6 +19,9 @@ class Game extends Model
         'price',
         'age_rate',
         'last_update',
+        'developer_id',
+        'publisher_id',
+        'seller_id',
     ];
 
     protected $casts = [
@@ -56,5 +59,10 @@ class Game extends Model
     public function orderItems(): HasMany
     {
         return $this->hasMany(OrderItem::class, 'game_id', 'id');
+    }
+
+    public function merchant(): BelongsTo
+    {
+        return $this->belongsTo(Merchant::class, 'merchant_id');
     }
 }
