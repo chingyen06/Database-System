@@ -22,4 +22,19 @@ class Player extends Model
     {
         return $this->belongsTo(User::class, 'user_id', 'id');
     }
+
+    public function library(): HasOne
+    {
+        return $this->hasOne(Library::class, 'player_id', 'user_id');
+    }
+
+    public function sentFriendships(): HasMany
+    {
+        return $this->hasMany(Friend::class, 'requester_id', 'user_id');
+    }
+
+    public function receivedFriendships(): HasMany
+    {
+        return $this->hasMany(Friend::class, 'receiver_id', 'user_id');
+    }
 }

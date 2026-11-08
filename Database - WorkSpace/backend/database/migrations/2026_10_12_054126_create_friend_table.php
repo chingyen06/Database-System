@@ -13,27 +13,27 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('friend', function (Blueprint $table) {
-            $table->unsignedBigInteger('player_id');
+            $table->unsignedBigInteger('requester_id');
 
-            $table->foreign('player_id')
+            $table->foreign('requester_id')
                 ->references('user_id')
                 ->on('players')
                 ->cascadeOnDelete();
 
-            $table->unsignedBigInteger('friend_id');
+            $table->unsignedBigInteger('receiver_id');
             
-            $table->foreign('friend_id')
+            $table->foreign('receiver_id')
                 ->references('user_id')
                 ->on('players')
                 ->cascadeOnDelete();
 
-            $table->primary(['player_id', 'friend_id']);
+            $table->primary(['requester_id', 'receiver_id']);
         });
 
         DB::statement("
             ALTER TABLE friend
             ADD CONSTRAINT friend_no_self_reference_check
-            CHECK (player_id <> friend_id)
+            CHECK (requester_id <> receiver_id)
         ");
     }
 

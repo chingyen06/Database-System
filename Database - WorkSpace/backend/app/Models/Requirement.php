@@ -9,6 +9,7 @@ class Requirement extends Model
 {
     protected $fillable = [
         'game_id',
+        'requirement_id',
         'type',
         'os',
         'cpu',

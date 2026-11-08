@@ -15,11 +15,11 @@ class OrderItem extends Model
 
     public function order(): BelongsTo
     {
-        return $this->belongsTo(Order::class, 'order_id', 'id');
+        return $this->belongsTo(Order::class, 'order_id');
     }
 
     public function game(): BelongsTo
     {
-        return $this->belongsTo(Game::class, 'game_id', 'id');
+        return $this->belongsTo(Game::class, 'game_id');
     }
 }

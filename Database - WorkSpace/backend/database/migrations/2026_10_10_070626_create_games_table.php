@@ -30,7 +30,6 @@ return new class extends Migration
             $table->string('name');
             $table->text('description')->nullable();
             $table->timestamp('publish_at');
-            $table->unsignedBigInteger('sell_num')->default(0);
             $table->string('version', 50);
             $table->decimal('price', 12, 2);
             $table->string('age_rate', 20);
@@ -41,10 +40,6 @@ return new class extends Migration
 
         DB::statement(
             'ALTER TABLE games ADD CONSTRAINT games_price_nonnegative CHECK (price >= 0)'
-        );
-
-        DB::statement(
-            'ALTER TABLE games ADD CONSTRAINT games_sell_num_nonnegative CHECK (sell_num >= 0)'
         );
     }
 

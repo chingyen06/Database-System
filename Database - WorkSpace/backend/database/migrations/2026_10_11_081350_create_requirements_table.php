@@ -12,9 +12,10 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('requirements', function (Blueprint $table) {
-            $table->id();
-
             $table->unsignedBigInteger('game_id');
+            $table->unsignedBigInteger('requirement_id');
+
+            $table->primary(['game_id', 'requirement_id']);
 
             $table->foreign('game_id')
                 ->references('id')
@@ -28,6 +29,8 @@ return new class extends Migration
             $table->string('gpu');
             $table->string('storage');
             $table->jsonb('others')->nullable();
+
+            $table->primary(['game_id', 'platform', 'type']);
 
             $table->timestamps();
         });
