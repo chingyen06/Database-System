@@ -32,6 +32,10 @@ class GameController extends Controller
             'exclude_free' => 'sometimes|boolean',
             'language' => 'sometimes|string|max:100',
             'platform' => 'sometimes|string|max:100',
+            'search' => 'sometimes|string|max:255',
+            'category_id' => 'sometimes|integer|min:1',
+            'tag_id' => 'sometimes|integer|min:1',
+            'sort' => 'sometimes|in:latest, oldest, price_asc, price_desc, popular',
         ]);
 
         $perPage = $validated['per_page'] ?? 10;
@@ -43,11 +47,24 @@ class GameController extends Controller
             'price_desc' => ['price', 'desc'],
             'latest' => ['publish_at', 'desc'],
             'oldest' => ['publish_at', 'asc'],
-            'popular' => ['sell_num', 'desc'],
+            'popular' => ['order_items_count', 'desc'],
             default => ['publish_at', 'desc'],
         };
 
         $games = Game::query()
+            ->select([
+                'id',
+                'category_id',
+                'name',
+                'description',
+                'publish_at',
+                'order_items_count',
+                'version',
+                'price',
+                'age_rate',
+                'last_update',
+            ])
+            ->withCount('orderItems')
             ->with([
                 'category:id,name',
                 'tags:id,name',
@@ -98,19 +115,7 @@ class GameController extends Controller
             })
             ->orderBy($sortColumn, $sortDirection)
             ->orderBy('id', 'asc')
-            ->paginate($perPage, [
-                'id',
-                'category_id',
-                'name',
-                'description',
-                'publish_at',
-                'sell_num',
-                'version',
-                'price',
-                'age_rate',
-                'last_update',
-                'merchant_id',
-            ])
+            ->paginate($perPage)
             ->withQueryString();
 
         return GameResource::collection($games);
@@ -119,6 +124,7 @@ class GameController extends Controller
     public function show(int $id): GameResource
     {
         $game = Game::query()
+            ->withCount('orderItems')
             ->with([
                 'category:id,name',
                 'tags:id,name',
@@ -154,25 +160,29 @@ class GameController extends Controller
     public function featured(): AnonymousResourceCollection
     {
         $games = Game::query()
-            ->with([
-                'category:id,name',
-                'tags:id,name',
-            ])
-           ->orderByDesc('sell_num')
-           ->orderBy('id')
-           ->limit(5)
-            ->get([
+            ->select([
                 'id',
                 'category_id',
                 'name',
                 'description',
                 'publish_at',
-                'sell_num',
+                'order_items_count',
                 'version',
                 'price',
                 'age_rate',
                 'last_update',
-            ]);
+            ])
+            ->withCount('orderItems')
+            ->with([
+                'category:id,name',
+                'tags:id,name',
+                'media',
+                'merchant:id,name',
+            ])
+            ->orderByDesc('order_items_count')
+            ->orderBy('id')
+            ->limit(5)
+            ->get();
 
         return GameResource::collection($games);
     }
