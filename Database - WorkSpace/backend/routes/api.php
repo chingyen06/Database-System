@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\GameController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\TagController;
 use App\Http\Controllers\Api\MerchantController;
+use App\Http\Controllers\Api\PlayerController;
 
 Route::get('/health', [HealthController::class, 'check']);
 
@@ -21,4 +22,8 @@ Route::get('/tags', [TagController::class, 'index']);
 
 Route::get('/merchants', [MerchantController::class, 'index']);
 Route::get('/merchants/{id}', [MerchantController::class, 'show'])
+    ->whereNumber('id');
+
+Route::get('/players', [PlayerController::class, 'index']);
+Route::get('/players/{id}', [PlayerController::class, 'show'])
     ->whereNumber('id');

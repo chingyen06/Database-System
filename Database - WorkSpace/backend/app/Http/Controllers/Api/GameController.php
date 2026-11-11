@@ -36,6 +36,7 @@ class GameController extends Controller
             'category_id' => 'sometimes|integer|min:1',
             'tag_id' => 'sometimes|integer|min:1',
             'sort' => 'sometimes|in:latest, oldest, price_asc, price_desc, popular',
+            'merchant_id' => 'sometimes|integer|min:1|exists:merchants,id',
         ]);
 
         $perPage = $validated['per_page'] ?? 10;
@@ -55,10 +56,10 @@ class GameController extends Controller
             ->select([
                 'id',
                 'category_id',
+                'merchant_id',
                 'name',
                 'description',
                 'publish_at',
-                'order_items_count',
                 'version',
                 'price',
                 'age_rate',
@@ -113,6 +114,9 @@ class GameController extends Controller
                         ->where('game_platforms.platform', $platform);
                 });
             })
+            ->when(isset($validated['merchant_id']), function($query) use ($validated){
+                $query->where('merchant_id', $validated['merchant_id']);
+            })
             ->orderBy($sortColumn, $sortDirection)
             ->orderBy('id', 'asc')
             ->paginate($perPage)
@@ -166,11 +170,11 @@ class GameController extends Controller
                 'name',
                 'description',
                 'publish_at',
-                'order_items_count',
                 'version',
                 'price',
                 'age_rate',
                 'last_update',
+                'merchant_id',
             ])
             ->withCount('orderItems')
             ->with([
