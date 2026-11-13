@@ -15,11 +15,19 @@ class PlayerController extends Controller
         $validated = $request->validate([
             'page' => 'sometimes|integer|min:1',
             'per_page' => 'sometimes|integer|min:1|max:100',
+            'search' => 'sometimes|string|max:255',
         ]);
 
         $perPage = $validated['per_page'] ?? 10;
 
         $players = Player::query()
+            ->when(isset($validated['search']), function ($query) use ($validated){
+                $query->where(
+                    'name',
+                    'ILIKE',
+                    '%' . $validated['search'] . '%'
+                );
+            })
             ->orderBy('user_id', 'asc')
             ->paginate($perPage)
             ->withQueryString();
@@ -31,8 +39,7 @@ class PlayerController extends Controller
     {
        
         $player = Player::query()
-            ->where('user_id', $id)
-            ->firstOrFail();
+            ->findOrFail($id);
 
         return new PlayerResource($player);
     }

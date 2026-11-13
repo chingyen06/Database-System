@@ -11,6 +11,7 @@ class PlayerResource extends JsonResource
     {
         return[
             'user_id' => $this->user_id,
+            'name' => $this->name,
         ];
     }
 }
