@@ -31,7 +31,6 @@ class GameSeeder extends Seeder
                     'category_id' => $category->id,
                     'description' => $gameData['description'],
                     'publish_at' => $gameData['publish_at'],
-                    'sell_num' => $gameData['sell_num'],
                     'version' => $gameData['version'],
                     'price' => $gameData['price'],
                     'age_rate' => $gameData['age_rate'],

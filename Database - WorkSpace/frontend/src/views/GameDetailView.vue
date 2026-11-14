@@ -1,6 +1,9 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { ShopRepository } from '../api/ShopRepository'
 import { useGameStore } from '../stores/gameStore'
+import { shopErrorMessage, useShopStore } from '../stores/shopStore'
 import MediaGallery from '../components/game/MediaGallery.vue'
 import GameCover from '../components/game/GameCover.vue'
 import PlatformIcons from '../components/game/PlatformIcons.vue'
@@ -12,6 +15,11 @@ const props = defineProps({
 })
 
 const store = useGameStore()
+const shop = useShopStore()
+const router = useRouter()
+const shopRepository = new ShopRepository()
+const addingToCart = ref(false)
+const cartError = ref('')
 
 const selectedPlatform = ref('')
 
@@ -20,13 +28,43 @@ const activeGroup = computed(
   () => groups.value.find((group) => group.platform === selectedPlatform.value) ?? groups.value[0],
 )
 
-watch(() => props.id, (id) => store.fetchGame(id), { immediate: true })
+watch(
+  () => props.id,
+  (id) => {
+    cartError.value = ''
+    store.fetchGame(id)
+  },
+  { immediate: true },
+)
 watch(
   () => store.current,
   () => {
     selectedPlatform.value = groups.value[0]?.platform ?? ''
   },
 )
+
+async function addToCart() {
+  const gameId = props.id
+  if (!shop.token) {
+    await router.push({ name: 'cart', query: { game: gameId } })
+    return
+  }
+
+  addingToCart.value = true
+  cartError.value = ''
+  try {
+    await shop.run((token) => shopRepository.updateCart(token, gameId, 'PUT'))
+    await router.push({ name: 'cart' })
+  } catch (failure) {
+    if (failure.status === 401) {
+      await router.push({ name: 'cart', query: { game: gameId } })
+    } else {
+      cartError.value = shopErrorMessage(failure, '無法加入購物車。')
+    }
+  } finally {
+    addingToCart.value = false
+  }
+}
 </script>
 
 <template>
@@ -80,8 +118,11 @@ watch(
         <div class="buy-row">
           <span class="buy-platforms" />
           <span class="buy-price">{{ store.current.priceText }}</span>
-          <button class="buy-btn" type="button" disabled>加入購物車 (need backend)</button>
+          <button class="buy-btn" type="button" :disabled="addingToCart" @click="addToCart">
+            {{ addingToCart ? '加入中…' : '加入購物車' }}
+          </button>
         </div>
+        <p v-if="cartError" class="buy-error" role="alert">{{ cartError }}</p>
       </div>
 
       <section class="strip">
@@ -298,9 +339,19 @@ h1 {
   font-size: 12px;
 }
 
+.buy-btn:not(:disabled):hover {
+  color: var(--text-bright);
+}
+
 .buy-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+  cursor: default;
+  opacity: 0.55;
+}
+
+.buy-error {
+  margin: 8px 0 0;
+  text-align: right;
+  color: #f3a6a6;
 }
 
 .strip {

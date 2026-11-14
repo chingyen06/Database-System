@@ -38,9 +38,9 @@ onMounted(() => store.fetchCatalog())
       </nav>
 
       <div class="account">
-        <span>購物車 (need backend)</span>
+        <RouterLink :to="{ name: 'orders' }">訂單紀錄</RouterLink>
         <span>註冊 (need backend)</span>
-        <span>登入 (need backend)</span>
+        <RouterLink :to="{ name: 'cart' }">玩家登入</RouterLink>
       </div>
     </div></div>
 

@@ -12,7 +12,7 @@ class TagSeeder extends Seeder
      */
     public function run(): void
     {
-        $tags = require '/var/www/seed-data/tags.php';
+        $tags = require '/var/www/seed-data/Tags.php';
 
         foreach ($tags as $tagData) {
             Tag::updateOrCreate(

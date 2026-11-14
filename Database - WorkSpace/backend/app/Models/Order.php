@@ -14,7 +14,7 @@ class Order extends Model
     ];
 
     protected $casts = [
-        'datetime' => 'datetime'
+        'datetime' => 'datetime',
     ];
 
     public function player(): BelongsTo
@@ -24,6 +24,6 @@ class Order extends Model
 
     public function orderItems(): HasMany
     {
-        return $this->hasMany(orderItem::class, 'order_id', 'id');
+        return $this->hasMany(OrderItem::class, 'order_id', 'id');
     }
 }

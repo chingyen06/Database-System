@@ -7,9 +7,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class OrderItem extends Model
 {
+    public $incrementing = false;
+
     protected $fillable = [
         'order_id',
-        'item_no',
+        'id',
         'game_id',
     ];
 

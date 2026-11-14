@@ -7,6 +7,7 @@ export const GLOBAL_MENU = [
     children: [{ label: '首頁', to: '/', backend: true }, lacking('榜單')],
   },
   { label: '遊戲庫', to: { name: 'library' }, mobile: true },
+  { label: '購物車', to: { name: 'cart' }, mobile: true },
   { label: '社群', backend: false, children: [lacking('我的好友'), lacking('玩家評論')] },
   lacking('關於'),
   { label: '客服中心', backend: false, children: [lacking('提出回報'), lacking('我的回報紀錄')] },
@@ -28,8 +29,8 @@ export const BROWSE_MENU = {
   destinations: [lacking('免費遊玩')],
   account: [
     lacking('我的偏好設定'),
-    lacking('我的購物車'),
-    lacking('我的訂單與交易紀錄'),
+    { label: '購物車', to: { name: 'cart' }, backend: true },
+    { label: '訂單紀錄', to: { name: 'orders' }, backend: true },
     { label: '遊戲庫', to: { name: 'library' }, backend: true },
     lacking('我的評論'),
     lacking('我的好友'),

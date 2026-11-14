@@ -1,0 +1,93 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Http\Resources\CartResource;
+use App\Http\Resources\OrderResource;
+use App\Models\Cart;
+use App\Models\Game;
+use App\Models\Library;
+use App\Models\Order;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class CartController extends Controller
+{
+    public function show(Request $request): CartResource
+    {
+        $cart = Cart::query()->findOrFail($request->user()->id);
+
+        return new CartResource($cart, $request->user()->wallet);
+    }
+
+    public function store(Request $request, int $gameId): CartResource
+    {
+        $playerId = $request->user()->id;
+
+        return DB::transaction(function () use ($request, $playerId, $gameId) {
+            $cart = Cart::query()->lockForUpdate()->findOrFail($playerId);
+            Game::query()->sharedLock()->findOrFail($gameId);
+
+            abort_if(
+                DB::table('library_game')->where('player_id', $playerId)->where('game_id', $gameId)->exists(),
+                409,
+                '這款遊戲已在遊戲庫中。'
+            );
+
+            $cart->games()->syncWithoutDetaching([$gameId]);
+
+            return new CartResource($cart, $request->user()->wallet);
+        }, 3);
+    }
+
+    public function destroy(Request $request, int $gameId): CartResource
+    {
+        return DB::transaction(function () use ($request, $gameId) {
+            $cart = Cart::query()->lockForUpdate()->findOrFail($request->user()->id);
+            $cart->games()->detach($gameId);
+
+            return new CartResource($cart, $request->user()->wallet);
+        }, 3);
+    }
+
+    public function checkout(Request $request): OrderResource
+    {
+        $validated = $request->validate([
+            'games' => 'required|array|list|min:1',
+            'games.*' => 'required|array:id,price',
+            'games.*.id' => 'required|integer|min:1|distinct',
+            'games.*.price' => ['required', 'string', 'regex:/^\d{1,10}\.\d{2}$/D'],
+        ]);
+        $expectedPrices = array_column($validated['games'], 'price', 'id');
+        ksort($expectedPrices, SORT_NUMERIC);
+
+        return DB::transaction(function () use ($request, $expectedPrices) {
+            $user = User::query()->lockForUpdate()->findOrFail($request->user()->id);
+            $cart = Cart::query()->lockForUpdate()->findOrFail($user->id);
+            $games = $cart->games()->orderBy('games.id')->sharedLock()->get();
+            $gameIds = $games->modelKeys();
+            abort_if(
+                $games->pluck('price', 'id')->all() !== $expectedPrices,
+                409,
+                '購物車或價格已變更，請確認後再結帳。'
+            );
+
+            $total = $games->reduce(fn ($total, Game $game) => bcadd($total, $game->price, 2), '0.00');
+            $library = Library::query()->lockForUpdate()->findOrFail($user->id);
+            abort_if($library->games()->whereKey($gameIds)->exists(), 409, '購物車包含已擁有的遊戲，請移除後再結帳。');
+            abort_if(bccomp($user->wallet, $total, 2) < 0, 422, '錢包餘額不足。');
+
+            $order = Order::create(['player_id' => $user->id, 'datetime' => now()]);
+            $order->orderItems()->createMany($games->values()->map(
+                fn (Game $game, int $index) => ['id' => $index + 1, 'game_id' => $game->id]
+            )->all());
+            $user->update(['wallet' => bcsub($user->wallet, $total, 2)]);
+            $library->games()->attach($gameIds);
+            $cart->games()->detach($gameIds);
+
+            return new OrderResource($order->load('orderItems.game'));
+        }, 3);
+    }
+}

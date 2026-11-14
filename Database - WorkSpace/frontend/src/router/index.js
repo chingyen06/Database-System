@@ -25,6 +25,16 @@ const router = createRouter({
       name: 'library',
       component: () => import('../views/LibraryView.vue'),
     },
+    {
+      path: '/cart',
+      name: 'cart',
+      component: () => import('../views/CartView.vue'),
+    },
+    {
+      path: '/orders',
+      name: 'orders',
+      component: () => import('../views/OrdersView.vue'),
+    },
   ],
   scrollBehavior: () => ({ top: 0 }),
 })
