@@ -17,7 +17,7 @@ const route = useRoute()
 const router = useRouter()
 
 const open = ref('')
-const keyword = ref(route.query.search ?? '')
+const keyword = ref(route.name === 'games' ? (route.query.search ?? '') : '')
 
 function close() {
   open.value = ''

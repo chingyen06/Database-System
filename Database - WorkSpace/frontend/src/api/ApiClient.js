@@ -3,8 +3,8 @@ export class ApiClient {
     this.baseUrl = baseUrl.replace(/\/+$/, '')
   }
 
-  get(path) {
-    return this.request(path, { method: 'GET' })
+  get(path, options = {}) {
+    return this.request(path, { ...options, method: 'GET' })
   }
 
   /**

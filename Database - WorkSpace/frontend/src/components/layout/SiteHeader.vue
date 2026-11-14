@@ -20,7 +20,12 @@ onMounted(() => store.fetchCatalog())
       </RouterLink>
 
       <nav class="menu">
-        <div v-for="entry in GLOBAL_MENU" :key="entry.label" class="menu-entry">
+        <div
+          v-for="entry in GLOBAL_MENU"
+          :key="entry.label"
+          class="menu-entry"
+          :class="{ 'mobile-entry': entry.mobile }"
+        >
           <RouterLink v-if="entry.to" :to="entry.to" class="menu-link" exact-active-class="active">
             {{ entry.label }}
           </RouterLink>
@@ -165,6 +170,10 @@ onMounted(() => store.fetchCatalog())
 
 @media (max-width: 900px) {
   .menu {
+    margin-left: auto;
+  }
+
+  .menu-entry:not(.mobile-entry) {
     display: none;
   }
 

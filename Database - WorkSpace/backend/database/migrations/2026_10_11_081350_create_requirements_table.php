@@ -30,8 +30,6 @@ return new class extends Migration
             $table->string('storage');
             $table->jsonb('others')->nullable();
 
-            $table->primary(['game_id', 'platform', 'type']);
-
             $table->timestamps();
         });
     }

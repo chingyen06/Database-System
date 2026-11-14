@@ -1,11 +1,6 @@
 # Forge 數位遊戲發行與商城平台 — 系統架構與設計手冊
 
-> **專案簡介**  
-> 本專案為國立臺北科技大學「資料庫系統」團隊期末專案，專案代號 **「Forge」**。  
-> 目標為打造一個現代化、高擴展性、嚴格遵循關聯式資料庫正規化設計（3NF）的**數位遊戲發行與線上商城平台**（類似 Steam、GOG、Epic Games）。  
-> 本文件詳盡記錄了系統架構、容器化編排、資料庫領域模型、實體關聯圖（ERD）、29 張資料表詳細結構、Eloquent ORM 映射、業務約束機制、端到端資料流與種子資料管線，協助團隊成員、指導教授與評審全面了解本專案的底層設計與實作全貌。
-
-Forge 是國立臺北科技大學「資料庫系統」課程的團隊期末專案。本文件對應 `frontend` 分支的程式狀態（2026-11-13，`4533e4e`），以路由、控制器、migration 與 Seeder 為準。
+Forge 是國立臺北科技大學「資料庫系統」課程的團隊期末專案，主題為數位遊戲發行與線上商城。本文記錄 `frontend` 分支截至 2026-11-14 的系統架構與實作現況，以路由、控制器、migration 與 Seeder 為準。
 
 ## 目錄
 
@@ -24,7 +19,8 @@ Forge 是國立臺北科技大學「資料庫系統」課程的團隊期末專�
 | --- | --- |
 | 遊戲商城 | Vue 提供首頁、遊戲列表與遊戲詳情。Laravel 提供遊戲列表、精選、詳情、分類與標籤查詢。 |
 | 玩家與商家 | Laravel 提供玩家和商家的列表、搜尋及詳情查詢。遊戲頁可顯示關聯商家。Vue 尚未提供玩家或商家專頁。 |
-| 交易與數位庫藏 | Migration 定義購物車、訂單、訂單明細和庫藏。加入購物車按鈕停用，結帳、錢包扣款和購買入庫尚無 API。 |
+| 數位庫藏 | 每位玩家有一筆庫藏。Vue 的「遊戲庫」可切換玩家、查看遊戲數量、搜尋及翻頁，並連到遊戲詳情。 |
+| 交易 | Migration 定義購物車、訂單與訂單明細。加入購物車按鈕停用，結帳、錢包扣款和購買入庫尚無 API。 |
 | 社群與管理 | Migration 定義評論、好友、檢舉、管理員分派與稽核資料。對應操作尚無 API，遊戲詳情的評論區為占位。 |
 
 目前 `routes/api.php` 註冊的端點均為 GET，且未套用登入驗證中介層。資料表設計涵蓋玩家、商家成員與管理員三種角色。
@@ -65,7 +61,7 @@ flowchart LR
 
 ## 三、資料庫結構
 
-目前有 **28 個 migration 檔案**，其中宣告 **25 張業務資料表**和 **6 張 Laravel／Sanctum 支援表**。支援表為 `cache`、`cache_locks`、`jobs`、`job_batches`、`failed_jobs` 和 `personal_access_tokens`。這個數量依 migration 的建表定義計算，另有 Laravel 執行遷移時維護的 `migrations` 表。新資料庫的遷移問題見[啟動與檢查](#八啟動與檢查)。
+目前有 **29 個 migration 檔案**，共定義 **25 張業務資料表**和 **6 張 Laravel／Sanctum 支援表**。支援表為 `cache`、`cache_locks`、`jobs`、`job_batches`、`failed_jobs` 和 `personal_access_tokens`。Laravel 執行遷移時另會建立 `migrations` 表。
 
 ### 3.1 實體關係圖
 
@@ -87,7 +83,7 @@ erDiagram
     games ||--o{ media : "媒體素材"
 
     players ||--o| carts : "購物車"
-    players ||--o| libraries : "數位庫藏"
+    players ||--|| libraries : "擁有庫藏"
     players ||--o{ orders : "下單"
     orders ||--o{ order_items : "明細"
     games ||--o{ order_items : "訂單品項"
@@ -124,13 +120,13 @@ erDiagram
 | `game_tag` | `(game_id, tag_id)` | 遊戲與標籤的多對多關聯。 |
 | `game_languages` | `(game_id, language)` | 每款遊戲支援的語言。 |
 | `game_platforms` | `(game_id, platform)` | 每款遊戲支援的平台。 |
-| `requirements` | 宣告 `(game_id, requirement_id)`，另有衝突的主鍵宣告 | 記錄最低或建議配備的 `type`、`os`、`cpu`、`ram`、`gpu`、`storage` 和 JSONB `others`。第二個主鍵引用了未宣告的 `platform`。 |
+| `requirements` | `(game_id, requirement_id)` | 記錄最低或建議配備的 `type`、`os`、`cpu`、`ram`、`gpu`、`storage` 和 JSONB `others`。 |
 | `media` | `(game_id, url_no)` | 每款遊戲的媒體序號、類型與 URL。 |
 | `carts` | `player_id` | 每位玩家至多一筆購物車。 |
 | `cart_game` | `(cart_id, game_id)` | 購物車項目，`cart_id` 參照 `carts.player_id`。 |
 | `orders` | `id` | 訂單表頭，記錄 `player_id` 與 `datetime`。 |
 | `order_items` | `(order_id, item_no)` | 以訂單內品項序號區分明細，每筆明細參照一款遊戲。 |
-| `libraries` | `player_id` | 每位玩家至多一筆庫藏。 |
+| `libraries` | `player_id` | 每位玩家恰有一筆庫藏。主鍵同時參照 `players.user_id`。 |
 | `library_game` | `(player_id, game_id)` | 庫藏收錄的遊戲，`player_id` 參照 `libraries.player_id`。 |
 | `reviews` | `id` | 連結玩家與遊戲，記錄評論內容和時間。 |
 | `friend` | `(requester_id, receiver_id)` | 有方向的好友關聯，兩個欄位都參照 `players.user_id`。 |
@@ -146,6 +142,7 @@ erDiagram
 - `reports_reporter_role_check` 要求 `reporter_role = player` 時填 `player_id`，`reporter_role = merchant_member` 時填 `merchant_member_id`。另一個來源外鍵須為空。
 - 遊戲仍被訂單明細引用時，外鍵限制刪除該遊戲。分類或商家仍被遊戲引用時，同樣限制刪除。檢舉及操作紀錄也會限制刪除其來源身分或帳號。
 - 級聯刪除用於角色資料、購物車、庫藏和多張明細／關聯表。能否刪除父列仍取決於其他表上的限制外鍵。
+- PostgreSQL 在新增玩家的同一交易內建立空庫藏。`players.user_id` 也透過延後至交易提交時檢查的外鍵參照 `libraries.player_id`，確保每位玩家都有庫藏。遷移會為既有玩家補建缺少的庫藏。[Library migration](backend/database/migrations/2026_11_14_024703_ensure_each_player_has_a_library.php)、[PostgreSQL 外鍵約束](https://www.postgresql.org/docs/18/sql-createtable.html#SQL-CREATETABLE-PARMS-DEFERRABLE)
 
 結構來源：[Laravel migrations](backend/database/migrations)。
 
@@ -166,7 +163,7 @@ erDiagram
 | `Cart` | `player()`，`games()` 透過 `cart_game` 取得購物車項目。 |
 | `Order` | `player()`、`orderItems()`。 |
 | `OrderItem` | `order()`、`game()`。 |
-| `Library` | `player()`，`games()` 透過 `library_game` 取得庫藏遊戲。 |
+| `Library` | 以 `player_id` 為主鍵，`player()` 連回玩家，`games()` 透過 `library_game` 取得該庫藏的遊戲。 |
 | `Requirement` | `game()`，`others` 轉為陣列。 |
 | `Media` | `game()`。 |
 | `Review` | `player()`、`game()`。 |
@@ -186,6 +183,7 @@ erDiagram
 | `/` | `HomeView` 透過 Pinia 載入 `GET /api/games` 的第一頁，在前端選出最多 5 款精選，並產生新品、熱門、價格區間和分類／標籤區塊。 |
 | `/games` | `GamesView` 將關鍵字、分類、標籤和排序放入網址 query，由 `GameRepository` 傳給 `GET /api/games`。分類和標籤選項由已載入的遊戲型錄擷取。 |
 | `/games/:id` | `GameDetailView` 使用 `GET /api/games/{id}`，呈現商家、媒體、語言、平台、版本、銷量和配備。配備分頁由前端依 `os` 文字判斷。 |
+| `/library` | `LibraryView` 透過 `LibraryRepository` 載入玩家清單、庫藏摘要及遊戲清單。遊戲卡片連到既有的遊戲詳情路由。 |
 
 ```mermaid
 sequenceDiagram
@@ -211,7 +209,7 @@ sequenceDiagram
     end
 ```
 
-`GameRepository` 目前只取 `response.data`，未處理分頁的 `links` 和 `meta`。因此首頁精選只依第一頁資料計算，列表也只呈現第一頁。前端尚未接上精選、分類、標籤、商家及玩家的獨立 API，也未接上價格範圍、排除免費、語言、平台與商家篩選。
+`GameRepository` 目前只取 `response.data`，未處理分頁的 `links` 和 `meta`。因此首頁精選只依第一頁資料計算，商城列表也只呈現第一頁。商城前端尚未接上精選、分類、標籤與商家的獨立 API，也未接上價格範圍、排除免費、語言、平台與商家篩選。
 
 ### 5.2 已註冊的 API
 
@@ -227,6 +225,8 @@ sequenceDiagram
 | `GET /api/merchants/{id}` | 單筆商家資料，包含 `games_count`。 |
 | `GET /api/players` | 分頁玩家列表。支援 `search` 以 `ILIKE` 搜尋名稱，依 `user_id` 排序。 |
 | `GET /api/players/{id}` | 以 `players.user_id` 查詢單筆玩家，回傳 `user_id` 和 `name`。 |
+| `GET /api/players/{id}/library` | 查詢玩家的庫藏摘要，回傳 `player_id` 與 `games_count`。 |
+| `GET /api/players/{id}/library/games` | 分頁列出玩家庫藏的遊戲，支援按遊戲名稱搜尋。 |
 
 - 遊戲、商家與玩家的列表都接受 `page` 與 `per_page`，預設每頁 10 筆，上限 100 筆。數字 ID 查無資料時，詳情端點回傳 404。
 - 遊戲列表的條件參數為 `search`、`category_id`、`tag_id`、`min_price`、`max_price`、`exclude_free`、`language`、`platform`、`merchant_id` 和 `sort`。語言與平台以資料庫欄位值比對，例如 `Traditional_Chinese` 和 `windows`。
@@ -234,6 +234,27 @@ sequenceDiagram
 - `GameResource` 將 `order_items_count` 輸出為 `sell_num`，並回傳分類、標籤、媒體和可空的商家資訊。`MerchantResource` 包含名稱、描述、地區、成立日期及查出的遊戲數量。
 
 查詢來源：[API 路由](backend/routes/api.php)、[API 控制器](backend/app/Http/Controllers/Api)、[JSON Resource](backend/app/Http/Resources)、[前端遊戲資料存取](frontend/src/api/GameRepository.js)、[Pinia store](frontend/src/stores/gameStore.js)。
+
+### 5.3 Library API
+
+- `{id}` 使用 `players.user_id`，也是 `libraries.player_id`。已存在的玩家即使沒有遊戲，兩個端點都回傳 `200`，摘要的 `games_count` 為 `0`，遊戲列表的 `data` 為 `[]`。查無玩家時回傳 `404`。
+- 遊戲清單從 `Library::games()` 查詢 `library_game` 的關聯遊戲，依遊戲 ID 升冪排序。接受 `page`、`per_page` 與 `search`。每頁預設 10 筆，上限 100 筆，名稱搜尋不分大小寫且最多 255 字元，參數驗證失敗回傳 422。
+- 摘要由 `LibraryResource` 產生。遊戲清單沿用 `GameResource`，包含商家、分類、標籤、媒體和由訂單明細計算的 `sell_num`。分頁回應包含 `data`、`links` 和 `meta`。
+- 庫藏查詢沿用此分支的開發用 GET API，尚未套用登入與庫藏所有權檢查。
+
+例如 `GET /api/players/1/library/games?search=Hollow&per_page=10`。請將 `1` 換成既有的玩家 ID。
+
+實作來源：[LibraryController](backend/app/Http/Controllers/Api/LibraryController.php)、[LibraryResource](backend/app/Http/Resources/LibraryResource.php)。
+
+### 5.4 遊戲庫頁面
+
+從主導覽列點「遊戲庫」，或在「瀏覽」選單開啟。`LibraryRepository` 透過 `GET /api/players` 讀取玩家名單，預設選第一位玩家，並以選定的 `user_id` 查詢庫藏摘要與遊戲清單。玩家選擇是開發用功能，目前沒有登入身分。
+
+- 搜尋依遊戲名稱在後端篩選，頁碼依回應的 `meta.last_page` 顯示。切換玩家時回到該玩家的第一頁，提交搜尋時從第一頁開始。
+- 選定的玩家、關鍵字及頁碼可用網址的 `player`、`search`、`page` 保存，例如 `/library?player=1&search=Hollow&page=2`。
+- 玩家名單為空、庫藏為空、搜尋無結果與載入失敗會分別顯示提示。載入失敗時可在頁面重新載入資料。要看到遊戲卡片，所選玩家的 `library_game` 必須已有遊戲關聯。
+
+實作來源：[LibraryView](frontend/src/views/LibraryView.vue)、[LibraryRepository](frontend/src/api/LibraryRepository.js)。
 
 ## 六、種子資料
 
@@ -246,11 +267,13 @@ sequenceDiagram
 
 `GameSeeder` 依遊戲名稱新增或更新資料，同步標籤，並依差異新增或刪除語言、平台。規格與媒體 Seeder 會在交易中刪除受影響遊戲的既有資料，再寫入範例資料。重跑 Seeder 可能改寫資料。
 
+`PlayerSeeder` 新增玩家時，PostgreSQL 會自動建立空庫藏。`LibrarySeeder` 仍可依範例名單執行，既有庫藏由 `player_id` 辨識。遊戲清單由 `library_game` 的資料決定。
+
 | 現況 | 影響 |
 | --- | --- |
 | `TagSeeder` 讀取 `tags.php`，版本庫中的檔名是 `Tags.php`。 | 掛載目錄若區分大小寫，執行會在標籤 Seeder 中止。 |
 | `GameSeeder` 仍寫入已移除的 `sell_num` 欄位。 | Artisan `db:seed` 執行時會停用模型的批次賦值限制，因此 `games` 寫入仍會帶入該欄位，與目前的表結構不符。[Laravel SeedCommand](https://github.com/laravel/framework/blob/v13.32.0/src/Illuminate/Database/Console/Seeds/SeedCommand.php#L80-L83) |
-| `RequirementSeeder` 插入時未填 `requirement_id`。 | 規格表若按 `(game_id, requirement_id)` 建立，規格 Seeder 仍缺少必填主鍵欄位。 |
+| `RequirementSeeder` 插入時未填 `requirement_id`。 | 規格 Seeder 缺少必填主鍵欄位。 |
 | `GameSeeder` 未填入 `merchant_id`。 | 全新種入的遊戲可以沒有關聯商家。 |
 | `OrderSeeder` 與 `Orders.php` 已存在，預設 `DatabaseSeeder` 未呼叫 `OrderSeeder`。 | 預設播種不會新增範例訂單。新資料庫在沒有訂單明細時，遊戲的 `sell_num` 為 0。個別重跑 `OrderSeeder` 會新增訂單。 |
 
@@ -270,7 +293,7 @@ Database - WorkSpace/
 │   ├── Dockerfile
 │   ├── app/
 │   │   ├── Http/Controllers/  # 查詢端點與健康檢查
-│   │   ├── Http/Resources/    # 遊戲、商家、玩家的 JSON 資料格式
+│   │   ├── Http/Resources/    # 遊戲、商家、玩家、庫藏的 JSON 資料格式
 │   │   └── Models/            # 17 個 Eloquent 模型
 │   ├── database/
 │   │   ├── migrations/
@@ -280,18 +303,17 @@ Database - WorkSpace/
     ├── Dockerfile
     ├── nginx.conf
     └── src/
-        ├── api/               # ApiClient.js、GameRepository.js
+        ├── api/               # ApiClient.js、GameRepository.js、LibraryRepository.js
         ├── models/            # Game、Media、Requirement
         ├── stores/            # Pinia 遊戲狀態
-        ├── router/            # 首頁、列表、詳情路由
+        ├── router/            # 首頁、列表、詳情、遊戲庫路由
         ├── views/
         └── components/
 ```
 
 ## 八、啟動與檢查
 
-> [!IMPORTANT]
-> 此分支的 [requirements migration](backend/database/migrations/2026_10_11_081350_create_requirements_table.php) 同時宣告兩個主鍵，其中一個還引用未定義的 `platform`。全新 PostgreSQL 資料庫執行 `migrate` 時會在這一步中止。容器顯示運作中或 `/api/health` 回傳成功，仍需透過 `migrate:status` 與資料查詢確認型錄可用。
+既有開發環境更新後，先用 `docker compose up -d --build backend` 重新建置後端，再用 `docker compose exec backend php artisan migrate` 套用庫藏的一對一規則。可用 `docker compose exec backend php artisan migrate:status` 確認遷移狀態。
 
 ### 8.1 第一次啟動
 
@@ -324,6 +346,7 @@ Database - WorkSpace/
 | 用途 | 網址或指令 |
 | --- | --- |
 | 前端商城 | [http://localhost:5173](http://localhost:5173) |
+| 遊戲庫 | [http://localhost:5173/library](http://localhost:5173/library) |
 | 後端健康檢查 | [http://localhost:8000/api/health](http://localhost:8000/api/health) |
 | 查詢遊戲型錄 | [http://localhost:8000/api/games](http://localhost:8000/api/games) |
 | PostgreSQL 工具 | 主機 `localhost`、埠 `5432`、資料庫 `workspace`、使用者 `postgres`，密碼用 `.env` 的 `DB_PASSWORD`。 |

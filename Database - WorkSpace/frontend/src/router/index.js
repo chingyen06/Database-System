@@ -20,6 +20,11 @@ const router = createRouter({
       component: () => import('../views/GameDetailView.vue'),
       props: true,
     },
+    {
+      path: '/library',
+      name: 'library',
+      component: () => import('../views/LibraryView.vue'),
+    },
   ],
   scrollBehavior: () => ({ top: 0 }),
 })
