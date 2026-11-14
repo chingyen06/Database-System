@@ -232,7 +232,7 @@ sequenceDiagram
 | `GET /api/players/{id}/library/games` | 分頁列出玩家庫藏的遊戲，支援按遊戲名稱搜尋。 |
 | `POST /api/shop/session` | 驗證玩家電子郵件與密碼，簽發 8 小時有效的交易憑證。 |
 | `DELETE /api/shop/session` | 撤銷目前使用的交易憑證。 |
-| `GET /api/cart` | 查詢購物車、錢包餘額、遊戲與合計。 |
+| `GET /api/cart` | 查詢購物車、錢包餘額、遊戲與合計。玩家的購物車尚未補建，或資料庫仍缺少 `cart_game.player_id` 時，回傳 `503` 與 `cart_schema_update_required`。 |
 | `PUT /api/cart/games/{gameId}` | 加入遊戲。重複加入維持一筆，已在庫藏時回傳 409。 |
 | `DELETE /api/cart/games/{gameId}` | 移除遊戲並回傳更新後的購物車。 |
 | `POST /api/cart/checkout` | 驗證畫面上的 `games` 清單，每筆包含遊戲 `id` 與兩位小數的 `price` 字串。結帳成功後回傳新訂單（201）。 |
@@ -273,6 +273,8 @@ sequenceDiagram
 2. 結帳時，後端鎖定使用者與購物車，核對各遊戲的現行價格，再使用十進位金額計算合計。購物車品項或單價變更、或包含已擁有的遊戲時回傳 409。餘額不足回傳 422。
 3. 交易內建立一筆 `orders` 及至少一筆 `order_items`，扣除 `users.wallet`，寫入 `library_game` 並清除 `cart_game`。整筆交易成功後，前端跳至訂單紀錄。重複送出時，已購買的品項已從購物車移除，原本的結帳清單會被拒絕。
 4. 訂單紀錄依圖面的欄位顯示訂單時間、品項序號及遊戲。圖面沒有成交單價、結帳合計或外部付款欄位，因此歷史頁只呈現訂單與遊戲明細。
+
+購物車頁在登入後讀取 `GET /api/cart`。頁面切換、登出或重新載入時，舊請求可以取消，避免先前的結果覆蓋目前的購物車。若收到資料庫更新提示，請依[登入後無法載入購物車](#83-登入後無法載入購物車)的步驟處理。購物車查詢使用 Laravel 已安裝的十進位運算套件計算合計，沒有商品時回傳 `0.00`。
 
 實作來源：[CartController](backend/app/Http/Controllers/Api/CartController.php)、[OrderController](backend/app/Http/Controllers/Api/OrderController.php)、[CartView](frontend/src/views/CartView.vue)、[OrdersView](frontend/src/views/OrdersView.vue)。
 
@@ -374,5 +376,17 @@ Database - WorkSpace/
 | 重新啟動服務 | `docker compose up -d`。修改前後端檔案或 `BACKEND_PORT` 後，以 `docker compose up -d --build` 重新建置。 |
 | 查看服務與日誌 | `docker compose ps`、`docker compose logs -f backend`。 |
 | 停止容器並保留資料 | `docker compose down`。附加 `-v` 會刪除資料庫資料卷。 |
+
+### 8.3 登入後無法載入購物車
+
+登入使用帳號與權杖資料表。購物車查詢還需要新版 `cart_game.player_id`，所以舊的 PostgreSQL 資料卷可能登入成功，但無法載入購物車。在 `Database - WorkSpace` 依序執行以下指令。
+
+```powershell
+docker compose up -d --build
+docker compose exec backend php artisan migrate
+docker compose exec backend php artisan migrate:status
+```
+
+確認 `2026_11_14_034848_align_cart_and_order_with_schema` 顯示 `Ran`，再回購物車按「重新載入」。這支 migration 會保留現有購物車品項和訂單，並為缺少購物車的玩家補建一筆。若狀態已是 `Ran` 但仍載入失敗，請確認後端容器使用的資料庫，並查閱 `docker compose logs --tail=80 backend`。
 
 環境變數與基本操作另見 [WorkSpace README](README.md)。

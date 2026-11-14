@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Models\Cart;
 use App\Models\Game;
+use Brick\Math\BigDecimal;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -19,7 +20,7 @@ class CartResource extends JsonResource
         return [
             'player_id' => $this->player_id,
             'wallet' => $this->wallet,
-            'total' => $this->games->reduce(fn ($total, Game $game) => bcadd($total, $game->price, 2), '0.00'),
+            'total' => (string) BigDecimal::sum('0.00', ...$this->games->pluck('price')->all()),
             'games' => $this->games->map(fn (Game $game) => [
                 'id' => $game->id,
                 'name' => $game->name,

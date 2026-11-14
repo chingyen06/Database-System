@@ -10,16 +10,35 @@ use App\Models\Game;
 use App\Models\Library;
 use App\Models\Order;
 use App\Models\User;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class CartController extends Controller
 {
-    public function show(Request $request): CartResource
+    public function show(Request $request): CartResource|JsonResponse
     {
-        $cart = Cart::query()->findOrFail($request->user()->id);
+        $user = $request->user();
+        abort_unless($user->player()->exists(), 401);
 
-        return new CartResource($cart, $request->user()->wallet);
+        try {
+            $cart = Cart::query()->find($user->id);
+            if ($cart !== null) {
+                return new CartResource($cart, $user->wallet);
+            }
+        } catch (QueryException $exception) {
+            if ($exception->getCode() !== '42703' || ! str_contains($exception->getSql(), '"cart_game"."player_id"')) {
+                throw $exception;
+            }
+
+            report($exception);
+        }
+
+        return response()->json([
+            'code' => 'cart_schema_update_required',
+            'message' => '購物車資料庫需要更新，請先執行資料庫遷移，再重新載入。',
+        ], 503);
     }
 
     public function store(Request $request, int $gameId): CartResource

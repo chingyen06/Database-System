@@ -54,15 +54,21 @@ watch(
   async ([token], _, onCleanup) => {
     cart.value = null
     error.value = ''
+    loading.value = Boolean(token)
     if (!token) return
     const request = new AbortController()
     onCleanup(() => request.abort())
-    loading.value = true
     try {
       const data = await shop.run((token) => repository.getCart(token, request.signal))
       if (!request.signal.aborted) cart.value = data
     } catch (failure) {
-      if (!request.signal.aborted) error.value = shopErrorMessage(failure, '無法載入購物車。')
+      if (request.signal.aborted) return
+      if (failure.apiCode === 'cart_schema_update_required') {
+        error.value = failure.apiMessage
+      } else {
+        const detail = failure.status ? `（HTTP ${failure.status}）` : '，請確認後端服務可連線'
+        error.value = shopErrorMessage(failure, `無法載入購物車${detail}。`)
+      }
     } finally {
       if (!request.signal.aborted) loading.value = false
     }

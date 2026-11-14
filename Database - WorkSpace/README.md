@@ -108,6 +108,8 @@ docker compose exec backend php artisan migrate
 > [!NOTE]
 > 前後端程式碼都是在建置時複製進 image，修改 `backend/` 或 `frontend/` 的程式後要執行 `docker compose up -d --build` 才會生效
 
+如果更新版本後能登入但無法載入購物車，請確認既有資料庫已套用購物車 migration。操作步驟見 [登入後無法載入購物車](architecture.md#83-登入後無法載入購物車)。
+
 > [!IMPORTANT]
 > 前端呼叫後端 API 一律使用 `frontend/src/api/client.js` 的 `api`（例如 `api.get('/api/health')`），不要寫死後端網址。後端網址在 build 時依 `.env` 的 `BACKEND_PORT` 自動帶入；本機直接執行 `npm run dev` 時預設為 `http://localhost:8000`
 

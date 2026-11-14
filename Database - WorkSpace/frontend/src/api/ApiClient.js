@@ -20,6 +20,7 @@ export class ApiClient {
       const error = new Error(`HTTP Error: ${response.status}`)
       error.status = response.status
       const payload = await response.json().catch(() => null)
+      error.apiCode = payload?.code
       error.apiMessage = payload?.message
       throw error
     }
