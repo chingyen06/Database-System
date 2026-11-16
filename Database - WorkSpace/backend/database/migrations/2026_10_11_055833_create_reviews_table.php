@@ -32,6 +32,11 @@ return new class extends Migration
             $table->text('content');
 
             $table->timestamps();
+
+            $table->unique(
+                ['player_id', 'game_id'],
+                'reviews_player_game_unique'
+            );
         });
     }
 

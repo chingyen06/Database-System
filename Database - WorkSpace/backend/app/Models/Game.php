@@ -46,7 +46,7 @@ class Game extends Model
 
     public function getSellNumAttribute(): int
     {
-        return (int) ($this->attribute['order_items_count'] ?? 0);
+        return (int) ($this->attributes['order_items_count'] ?? 0);
     }
 
     public function libraries(): BelongsToMany
@@ -79,5 +79,10 @@ class Game extends Model
     public function merchant(): BelongsTo
     {
         return $this->belongsTo(Merchant::class, 'merchant_id');
+    }
+
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(Review::class, 'game_id', 'id');
     }
 }

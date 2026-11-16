@@ -14,7 +14,7 @@ class Review extends Model
         'content',
     ];
 
-    protected $cast = [
+    protected $casts = [
         'datetime' => 'datetime',
     ];
 
