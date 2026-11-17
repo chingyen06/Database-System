@@ -39,4 +39,22 @@ export class LibraryRepository {
       meta: response.meta,
     }
   }
+
+  async getOwnedIds(playerId, signal) {
+    const ids = new Set()
+    let page = 1
+    let lastPage
+
+    do {
+      const response = await this.client.get(
+        `/api/players/${playerId}/library/games?per_page=100&page=${page}`,
+        { signal },
+      )
+      response.data.forEach((game) => ids.add(game.id))
+      lastPage = response.meta.last_page
+      page += 1
+    } while (page <= lastPage)
+
+    return ids
+  }
 }

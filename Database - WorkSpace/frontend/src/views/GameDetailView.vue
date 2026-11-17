@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { LibraryRepository } from '../api/LibraryRepository'
 import { ShopRepository } from '../api/ShopRepository'
 import { useGameStore } from '../stores/gameStore'
 import { shopErrorMessage, useShopStore } from '../stores/shopStore'
@@ -19,6 +20,8 @@ const store = useGameStore()
 const shop = useShopStore()
 const router = useRouter()
 const shopRepository = new ShopRepository()
+const libraryRepository = new LibraryRepository()
+const owned = ref(false)
 const addingToCart = ref(false)
 const cartError = ref('')
 
@@ -34,6 +37,22 @@ watch(
   (id) => {
     cartError.value = ''
     store.fetchGame(id)
+  },
+  { immediate: true },
+)
+watch(
+  [() => props.id, () => shop.playerId],
+  async ([id, playerId], _, onCleanup) => {
+    owned.value = false
+    if (!playerId) return
+    const request = new AbortController()
+    onCleanup(() => request.abort())
+    try {
+      const ids = await libraryRepository.getOwnedIds(playerId, request.signal)
+      if (!request.signal.aborted) owned.value = ids.has(Number(id))
+    } catch {
+      owned.value = false
+    }
   },
   { immediate: true },
 )
@@ -119,7 +138,10 @@ async function addToCart() {
         <div class="buy-row">
           <span class="buy-platforms" />
           <span class="buy-price">{{ store.current.priceText }}</span>
-          <button class="buy-btn" type="button" :disabled="addingToCart" @click="addToCart">
+          <RouterLink v-if="owned" class="buy-btn owned" :to="{ name: 'library' }">
+            已在遊戲庫中
+          </RouterLink>
+          <button v-else class="buy-btn" type="button" :disabled="addingToCart" @click="addToCart">
             {{ addingToCart ? '加入中…' : '加入購物車' }}
           </button>
         </div>
