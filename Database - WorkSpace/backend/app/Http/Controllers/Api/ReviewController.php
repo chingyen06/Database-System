@@ -7,7 +7,7 @@ use App\Http\Resources\ReviewResource;
 use App\Models\Game;
 use App\Models\Player;
 use App\Models\Review;
-use Illuminate\Database\UniqueConstraintViolattionException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -18,13 +18,13 @@ class ReviewController extends Controller
     public function index(Request $request, Game $game): AnonymousResourceCollection
     {
         $validated = $request->validate([
-            'per_page' => ['somtimes', 'integer', 'min:1', 'max:100'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ]);
 
         $reviews = $game->reviews()
             ->with('player')
             ->orderByDesc('datetime')
-            ->OrderByDesc('id')
+            ->orderByDesc('id')
             ->paginate($validated['per_page'] ?? 10)
             ->withQueryString();
 
@@ -38,7 +38,7 @@ class ReviewController extends Controller
         $library = $player->library;
 
         $ownGame = $library !== null && $library->games()
-            ->where('games.id', $games->id)
+            ->where('games.id', $game->id)
             ->exists();
 
         if(!$ownGame){
@@ -75,7 +75,7 @@ class ReviewController extends Controller
             ->response()->setStatusCode(201);
     }
 
-    public function update(Request $request, Review $review): ReviewResurce
+    public function update(Request $request, Review $review): ReviewResource
     {
         $player = $this->currentPlayer($request);
 
@@ -97,7 +97,7 @@ class ReviewController extends Controller
         $player = $this->currentPlayer($request);
 
         abort_unless(
-            (int) review->player_id === (int) $player->user_id, 403, '你只能刪除自己的評論'
+            (int) $review->player_id === (int) $player->user_id, 403, '你只能刪除自己的評論'
         );
 
         $review->delete();
@@ -105,7 +105,7 @@ class ReviewController extends Controller
         return response()->noContent();
     }
 
-    private function currentPlayer(Request $request): currentPlayer
+    private function currentPlayer(Request $request): Player
     {
         $player = Player::query()
             ->where('user_id', $request->user()->getAuthIdentifier())
@@ -113,12 +113,12 @@ class ReviewController extends Controller
 
         abort_unless($player !== null, 403, '此帳號沒有玩家身分');
 
-        return player;
+        return $player;
     }
 
     private function validateContent(Request $request): array
     {
-        if(!is_string($request->input('content'))){
+        if (is_string($request->input('content'))) {
             $request->merge([
                 'content' => trim ($request->input('content')),
             ]);
