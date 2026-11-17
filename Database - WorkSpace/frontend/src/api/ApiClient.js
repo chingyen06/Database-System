@@ -25,7 +25,7 @@ export class ApiClient {
       throw error
     }
 
-    return response.json()
+    return response.status === 204 ? null : response.json()
   }
 }
 

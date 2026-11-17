@@ -8,6 +8,7 @@ import MediaGallery from '../components/game/MediaGallery.vue'
 import GameCover from '../components/game/GameCover.vue'
 import PlatformIcons from '../components/game/PlatformIcons.vue'
 import TagChips from '../components/game/TagChips.vue'
+import ReviewSection from '../components/game/ReviewSection.vue'
 import StatusMessage from '../components/common/StatusMessage.vue'
 
 const props = defineProps({
@@ -126,7 +127,8 @@ async function addToCart() {
       </div>
 
       <section class="strip">
-        <h3>評論 (need backend)</h3>
+        <h3>評論</h3>
+        <a href="#reviews" class="strip-link">查看顧客評論</a>
       </section>
 
       <div class="body">
@@ -174,10 +176,9 @@ async function addToCart() {
             </div>
           </section>
 
-          <section class="block">
-            <h2 class="section-title ruled">{{ store.current.name }} 的顧客評論 (need backend)</h2>
-            <p class="req-empty">擁有此遊戲的玩家可撰寫、修改或刪除自己的評論 (need backend)</p>
-          </section>
+          <div id="reviews" class="block">
+            <ReviewSection :game-id="store.current.id" :game-name="store.current.name" />
+          </div>
         </div>
 
         <aside class="side">
@@ -337,6 +338,7 @@ h1 {
   background: linear-gradient(to right, #75b022 5%, #588a1b 95%);
   color: #d2efa9;
   font-size: 12px;
+  text-decoration: none;
 }
 
 .buy-btn:not(:disabled):hover {
@@ -355,6 +357,9 @@ h1 {
 }
 
 .strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   margin-bottom: 8px;
   padding: 10px 16px;
   background: rgba(0, 0, 0, 0.2);

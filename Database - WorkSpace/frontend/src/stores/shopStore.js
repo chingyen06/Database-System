@@ -3,21 +3,29 @@ import { ShopRepository } from '../api/ShopRepository'
 
 const repository = new ShopRepository()
 const tokenKey = 'forge.shop.token'
+const playerKey = 'forge.shop.player'
 const actionableStatuses = [401, 409, 422, 429]
 
 export const useShopStore = defineStore('shop', {
-  state: () => ({ token: sessionStorage.getItem(tokenKey) || '' }),
+  state: () => ({
+    token: sessionStorage.getItem(tokenKey) || '',
+    playerId: Number(sessionStorage.getItem(playerKey)) || null,
+  }),
 
   actions: {
     async signIn(credentials) {
-      const { token } = await repository.signIn(credentials)
+      const { token, player_id: playerId } = await repository.signIn(credentials)
       this.token = token
+      this.playerId = playerId
       sessionStorage.setItem(tokenKey, token)
+      sessionStorage.setItem(playerKey, playerId)
     },
 
     clearSession() {
       this.token = ''
+      this.playerId = null
       sessionStorage.removeItem(tokenKey)
+      sessionStorage.removeItem(playerKey)
     },
 
     async signOut() {

@@ -2,11 +2,21 @@
 import { onMounted } from 'vue'
 import logo from '../../assets/forge-logo.png'
 import { useGameStore } from '../../stores/gameStore'
+import { useShopStore } from '../../stores/shopStore'
 import { GLOBAL_MENU } from '../../config/storeNav'
 import NavItem from '../common/NavItem.vue'
 import StoreNav from './StoreNav.vue'
 
 const store = useGameStore()
+const shop = useShopStore()
+
+async function signOut() {
+  try {
+    await shop.signOut()
+  } catch {
+    shop.clearSession()
+  }
+}
 
 onMounted(() => store.fetchCatalog())
 </script>
@@ -40,7 +50,8 @@ onMounted(() => store.fetchCatalog())
       <div class="account">
         <RouterLink :to="{ name: 'orders' }">訂單紀錄</RouterLink>
         <span>註冊 (need backend)</span>
-        <RouterLink :to="{ name: 'cart' }">玩家登入</RouterLink>
+        <button v-if="shop.token" class="plain" type="button" @click="signOut">登出</button>
+        <RouterLink v-else :to="{ name: 'cart' }">玩家登入</RouterLink>
       </div>
     </div></div>
 
@@ -158,6 +169,20 @@ onMounted(() => store.fetchCatalog())
   align-items: center;
   color: #b8b6b4;
   font-size: 11px;
+}
+
+.account a:hover,
+.plain:hover {
+  color: #fff;
+}
+
+.plain {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
 .install {
