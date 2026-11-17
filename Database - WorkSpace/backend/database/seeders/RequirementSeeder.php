@@ -39,12 +39,15 @@ class RequirementSeeder extends Seeder
 
             $now = now();
             $rows = [];
+            $requirementIds = [];
 
             foreach($requirements as $requirementData){
                 $game = $games->get($requirementData['game']);
+                $requirementIds[$game->id] = ($requirementIds[$game->id] ?? 0) + 1;
 
                 $rows[] = [
                     'game_id' => $game->id,
+                    'requirement_id' => $requirementIds[$game->id],
                     'type' => $requirementData['type'],
                     'os' => trim($requirementData['os']),
                     'cpu' => $requirementData['cpu'],

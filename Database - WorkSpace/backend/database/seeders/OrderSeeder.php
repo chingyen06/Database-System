@@ -76,7 +76,7 @@ class OrderSeeder extends Seeder
 
                     $rows[] = [
                         'order_id' => $orderId,
-                        'item_no' => $index + 1,
+                        'id' => $index + 1,
                         'game_id' => $game->id,
                         'created_at' => now(),
                         'updated_at' => now(),

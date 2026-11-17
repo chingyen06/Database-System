@@ -1,52 +1,36 @@
 <script setup>
-import { ref, onMounted } from 'vue'
-import { api } from '@/api/client'
+import { watch } from 'vue'
+import { useRoute } from 'vue-router'
+import SiteHeader from './components/layout/SiteHeader.vue'
+import SiteFooter from './components/layout/SiteFooter.vue'
 
-const status = ref('尚未連線')
-const message = ref('')
-const loading = ref(true)
-const error = ref('')
+const route = useRoute()
 
-async function checkBackend() {
-  loading.value = true
-  error.value = ''
-
-  try {
-    const data = await api.get('/api/health')
-
-    status.value = data.status
-    message.value = data.message
-  } catch (err) {
-    error.value = err.message
-  } finally {
-    loading.value = false
-  }
-}
-
-onMounted(() => {
-  checkBackend()
-})
+watch(
+  () => route.name,
+  (name) => document.body.classList.toggle('plain-bg', name !== 'home'),
+  { immediate: true },
+)
 </script>
 
 <template>
-  <main>
-    <h1>Forge</h1>
-
-    <h2>Backend Connection Test</h2>
-
-    <p v-if="loading">
-      正在連線到 Laravel...
-    </p>
-
-    <div v-else-if="error">
-      <p>❌ 連線失敗</p>
-      <p>{{ error }}</p>
-    </div>
-
-    <div v-else>
-      <p>✅ Laravel API 連線成功</p>
-      <p>Status: {{ status }}</p>
-      <p>Message: {{ message }}</p>
-    </div>
-  </main>
+  <div class="layout">
+    <SiteHeader />
+    <main class="layout-main">
+      <RouterView />
+    </main>
+    <SiteFooter />
+  </div>
 </template>
+
+<style scoped>
+.layout {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.layout-main {
+  flex: 1;
+}
+</style>

@@ -20,14 +20,15 @@ class Cart extends Model
 
     public function player(): BelongsTo
     {
-        return $this->belongsTo(Player::class, 'player_id', 'id');
+        return $this->belongsTo(Player::class, 'player_id', 'user_id');
     }
 
-    public function games(): BelongsToMany{
+    public function games(): BelongsToMany
+    {
         return $this->belongsToMany(
             Game::class,
             'cart_game',
-            'cart_id',
+            'player_id',
             'game_id',
             'player_id',
             'id',

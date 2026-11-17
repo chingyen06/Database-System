@@ -4,7 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Report extends Model
 {
@@ -33,6 +32,16 @@ class Report extends Model
             'merchant_member_id',
             'user_id'
         );
+    }
+
+    public function getReporterAttribute()
+    {
+        return match ($this->reporter_role)
+        {
+            'player' => $this->player,
+            'merchant_member' => $this->merchantMember,
+            default => null,
+        };
     }
 
     public function admin(): BelongsToMany

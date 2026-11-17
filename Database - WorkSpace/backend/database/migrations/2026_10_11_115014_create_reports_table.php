@@ -28,6 +28,7 @@ return new class extends Migration
                 ->on('merchant_members')
                 ->restrictOnDelete();
 
+            $table->string('reporter_role', 30);
             $table->timestamp('datetime')->useCurrent();
             $table->string('status', 50);
             $table->text('result')->nullable();
@@ -38,11 +39,19 @@ return new class extends Migration
 
         DB::statement("
             ALTER TABLE reports
-            ADD CONSTRAINT reports_exactly_one_reporter_check
-            CHECK(
-                (player_id IS NOT NULL AND merchant_member_id IS NULL)
+            ADD CONSTRAINT reports_reporter_role_check
+            CHECK (
+                (
+                    reporter_role = 'player'
+                    AND player_id IS NOT NULL
+                    AND merchant_member_id IS NULL
+                )
                 OR
-                (player_id IS NULL AND merchant_member_id IS NOT NULL)
+                (
+                    reporter_role = 'merchant_member'
+                    AND merchant_member_id IS NOT NULL
+                    AND player_id IS NULL
+                )
             )
         ");
     }

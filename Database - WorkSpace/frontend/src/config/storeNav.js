@@ -1,0 +1,50 @@
+const lacking = (label, extra = {}) => ({ label, backend: false, ...extra })
+
+export const GLOBAL_MENU = [
+  {
+    label: '商店',
+    to: '/',
+    children: [{ label: '首頁', to: '/', backend: true }, lacking('榜單')],
+  },
+  { label: '遊戲庫', to: { name: 'library' }, mobile: true },
+  { label: '購物車', to: { name: 'cart' }, mobile: true },
+  { label: '社群', backend: false, children: [lacking('我的好友'), lacking('玩家評論')] },
+  lacking('關於'),
+  { label: '客服中心', backend: false, children: [lacking('提出回報'), lacking('我的回報紀錄')] },
+]
+
+export const BROWSE_MENU = {
+  list: [
+    { label: '商店首頁', to: { name: 'home' }, backend: true },
+    {
+      label: '新鮮出爐',
+      desc: '探索 FORGE 上的新內容',
+      to: { name: 'games', query: { sort: 'latest' } },
+      backend: true,
+    },
+    lacking('即將發行', { desc: '查看發行事程上的內容' }),
+    lacking('所有榜單和統計資料', { desc: '按週、月或年來搜索熱門作品' }),
+  ],
+  tiles: [{ label: '暢銷排行', to: { name: 'games', query: { sort: 'popular' } }, backend: true }],
+  destinations: [lacking('免費遊玩')],
+  account: [
+    lacking('我的偏好設定'),
+    { label: '購物車', to: { name: 'cart' }, backend: true },
+    { label: '訂單紀錄', to: { name: 'orders' }, backend: true },
+    { label: '遊戲庫', to: { name: 'library' }, backend: true },
+    lacking('我的評論'),
+    lacking('我的好友'),
+  ],
+}
+
+export const RECOMMEND_MENU = [lacking('為您推薦'), lacking('好友間熱門')]
+
+export const HARDWARE_MENU = [
+  'Nintendo Switch',
+  'PlayStation 4',
+  'PlayStation 5',
+  'Xbox One',
+  'Xbox Series X|S',
+].map((label) => lacking(label))
+
+export const SPECIAL_MENU = ['Windows', 'macOS', 'SteamOS + Linux'].map((label) => lacking(label))

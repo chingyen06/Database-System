@@ -1,6 +1,63 @@
 <?php
 
+use App\Http\Controllers\Api\ReviewController;
+use App\Http\Controllers\Api\CartController;
+use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\GameController;
+use App\Http\Controllers\Api\LibraryController;
+use App\Http\Controllers\Api\MerchantController;
+use App\Http\Controllers\Api\OrderController;
+use App\Http\Controllers\Api\PlayerController;
+use App\Http\Controllers\Api\ShopSessionController;
+use App\Http\Controllers\Api\TagController;
 use App\Http\Controllers\HealthController;
 use Illuminate\Support\Facades\Route;
+use Laravel\Sanctum\Http\Middleware\CheckAbilities;
 
 Route::get('/health', [HealthController::class, 'check']);
+
+Route::get('/games', [GameController::class, 'index']);
+Route::get('/games/featured', [GameController::class, 'featured']);
+Route::get('/games/{id}', [GameController::class, 'show'])
+    ->whereNumber('id');
+
+Route::get('/categories', [CategoryController::class, 'index']);
+
+Route::get('/tags', [TagController::class, 'index']);
+
+Route::get('/merchants', [MerchantController::class, 'index']);
+Route::get('/merchants/{id}', [MerchantController::class, 'show'])
+    ->whereNumber('id');
+
+Route::get('/players', [PlayerController::class, 'index']);
+Route::get('/players/{id}', [PlayerController::class, 'show'])
+    ->whereNumber('id');
+
+Route::get('/players/{id}/library', [LibraryController::class, 'show'])
+    ->whereNumber('id');
+Route::get('/players/{id}/library/games', [LibraryController::class, 'games'])
+    ->whereNumber('id');
+
+Route::post('/shop/session', [ShopSessionController::class, 'store'])->middleware('throttle:10,1');
+
+Route::middleware(['auth:sanctum', CheckAbilities::class.':shop'])->group(function () {
+    Route::delete('/shop/session', [ShopSessionController::class, 'destroy']);
+    Route::get('/cart', [CartController::class, 'show']);
+    Route::put('/cart/games/{gameId}', [CartController::class, 'store'])
+        ->whereNumber('gameId');
+    Route::delete('/cart/games/{gameId}', [CartController::class, 'destroy'])
+        ->whereNumber('gameId');
+    Route::post('/cart/checkout', [CartController::class, 'checkout']);
+    Route::get('/orders', [OrderController::class, 'index']);
+    Route::get('/orders/{id}', [OrderController::class, 'show'])
+        ->whereNumber('id');
+    Route::post('/games/{game}/reviews', [ReviewController::class, 'store'])
+        ->whereNumber('game');
+    Route::patch('/reviews/{review}', [ReviewController::class, 'update'])
+        ->whereNumber('review');
+    Route::delete('/reviews/{review}', [ReviewController::class, 'destroy'])
+        ->whereNumber('review');
+});
+
+Route::get('games/{game}/reviews', [ReviewController::class, 'index'])
+    ->whereNumber('game');

@@ -1,0 +1,79 @@
+.shop-heading,
+.shop-heading nav,
+.shop-actions,
+.shop-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.shop-heading {
+  justify-content: space-between;
+  margin-bottom: 20px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.shop-heading h1 {
+  font-size: 28px;
+}
+
+.shop-heading .router-link-exact-active {
+  color: var(--text-bright);
+}
+
+.shop-panel,
+.shop-sign-in {
+  padding: 16px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+}
+
+.shop-sign-in {
+  max-width: 440px;
+}
+
+.shop-sign-in label {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.shop-sign-in input {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--bg);
+  color: var(--text-bright);
+  font: inherit;
+}
+
+.shop-button {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--bg-hover);
+  color: var(--text-bright);
+  font: inherit;
+  cursor: pointer;
+}
+
+.shop-button:not(:disabled):hover {
+  background: #316282;
+}
+
+.shop-button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.shop-error {
+  color: #f3a6a6;
+}
+
+.shop-actions,
+.shop-pagination {
+  justify-content: flex-end;
+}

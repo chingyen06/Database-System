@@ -1,456 +1,392 @@
-# Forge 數位遊戲發行與商城平台 — 系統架構與設計手冊 (Architecture & System Design)
+# Forge 數位遊戲發行與商城平台 — 系統架構與設計手冊
 
-> **專案簡介**  
-> 本專案為國立臺北科技大學「資料庫系統」團隊期末專案，專案代號 **「Forge」**。  
-> 目標為打造一個現代化、高擴展性、嚴格遵循關聯式資料庫正規化設計（3NF）的**數位遊戲發行與線上商城平台**（類似 Steam、GOG、Epic Games）。  
-> 本文件詳盡記錄了系統架構、容器化編排、資料庫領域模型、實體關聯圖（ERD）、29 張資料表詳細結構、Eloquent ORM 映射、業務約束機制、端到端資料流與種子資料管線，協助團隊成員、指導教授與評審全面了解本專案的底層設計與實作全貌。
-
----
+Forge 是國立臺北科技大學「資料庫系統」課程的團隊期末專案，主題為數位遊戲發行與線上商城。本文記錄 `frontend` 分支截至 2026-11-14 的系統架構與實作現況，以路由、控制器、migration 與 Seeder 為準。
 
 ## 目錄
 
-- [一、系統全景與設計定位](#一系統全景與設計定位)
-- [二、總體架構與容器編排 (Three-Tier Architecture)](#二總體架構與容器編排-three-tier-architecture)
-  - [2.1 三層式容器拓撲圖](#21-三層式容器拓撲圖)
-  - [2.2 容器服務與網路埠號配置](#22-容器服務與網路埠號配置)
-  - [2.3 啟動相依性與健康檢查機制 (Healthcheck)](#23-啟動相依性與健康檢查機制-healthcheck)
-- [三、資料庫領域模型與 ER 詳解 (Database Domain & ERD)](#三資料庫領域模型與-er-詳解-database-domain--erd)
-  - [3.1 完整實體關係圖 (Mermaid ER Diagram)](#31-完整實體關係圖-mermaid-er-diagram)
-  - [3.2 六大核心業務模組解析](#32-六大核心業務模組解析)
-  - [3.3 嚴謹的資料完整性與約束設計 (Integrity Constraints)](#33-嚴謹的資料完整性與約束設計-integrity-constraints)
-- [四、後端 Eloquent ORM 模型映射與資料表結構](#四後端-eloquent-orm-模型映射與資料表結構)
-- [五、種子資料管線與自動化填充 (Seeder Pipeline)](#五種子資料管線與自動化填充-seeder-pipeline)
-- [六、端到端核心業務資料流 (End-to-End Business Flow)](#六端到端核心業務資料流-end-to-end-business-flow)
-- [七、專案目錄結構全景圖 (Directory Structure)](#七專案目錄結構全景圖-directory-structure)
-- [八、維運與開發常用指令速查 (DevOps & Cheatsheet)](#八維運與開發常用指令速查-devops--cheatsheet)
+- [一、功能範圍](#一功能範圍)
+- [二、三層架構與容器](#二三層架構與容器)
+- [三、資料庫結構](#三資料庫結構)
+- [四、Eloquent 模型與關聯](#四eloquent-模型與關聯)
+- [五、前端資料流與 API](#五前端資料流與-api)
+- [六、種子資料](#六種子資料)
+- [七、專案目錄](#七專案目錄)
+- [八、啟動與檢查](#八啟動與檢查)
 
----
+## 一、功能範圍
 
-## 一、系統全景與設計定位
+| 領域 | `frontend` 分支現況 |
+| --- | --- |
+| 遊戲商城 | Vue 提供首頁、遊戲列表與遊戲詳情。Laravel 提供遊戲列表、精選、詳情、分類與標籤查詢。 |
+| 玩家與商家 | Laravel 提供玩家和商家的列表、搜尋及詳情查詢。遊戲頁可顯示關聯商家。Vue 尚未提供玩家或商家專頁。 |
+| 數位庫藏 | 每位玩家有一筆庫藏。Vue 的「遊戲庫」可切換玩家、查看遊戲數量、搜尋及翻頁，並連到遊戲詳情。 |
+| 交易 | 玩家登入後可加入或移除遊戲、使用錢包結帳，並查看自己的訂單。購買成功的遊戲會出現在遊戲庫。 |
+| 社群與管理 | Migration 定義評論、好友、檢舉、管理員分派與稽核資料。對應操作尚無 API，遊戲詳情的評論區為占位。 |
 
-「Forge」平台建立了一個三方平衡的數位遊戲生態系統：
-1. **玩家 (Player)**：
-   - 瀏覽遊戲型錄、依據標籤/分類篩選、檢視多媒體預告片與硬體配置規格。
-   - 使用購物車挑選遊戲、以電子錢包（Wallet）扣款下單購買。
-   - 個人數位庫藏（Library）永久收錄已購遊戲、統計遊玩時長與紀錄。
-   - 撰寫遊戲評論（Review）、建立玩家雙向好友網絡（Friendship）、提交爭議或檢舉案件（Report）。
-2. **商戶發行商與工作室 (Merchant & Merchant Member)**：
-   - 建立工作室/發行實體（Merchant），由成員（Merchant Member）代表管理。
-   - 上架遊戲商品，定義定價、年齡分級、支援語系（Languages）、硬體配置（Requirements）與支援主機平台（Platforms）。
-   - 向平台提交商戶申訴或權益爭議單。
-3. **平台管理員 (Admin)**：
-   - 審查各方檢舉與申訴單（Reports），進行指派與處理（Admin_Report）。
-   - 系統核心關鍵異動皆留存操作稽核日誌（Operate Records & Admin Operate Record），落實資安與法規合規。
+商城和遊戲庫查詢維持開發用 GET API。購物車和訂單 API 使用玩家登入憑證。資料表設計涵蓋玩家、商家成員與管理員三種角色。
 
-系統核心以 **關聯式正規化 (Relational Normalization)** 與 **資料庫原生 CHECK 約束 (Database Native Constraints)** 確保一致性，並採用純 Docker Compose 環境，開發者無需在本機安裝 PHP、Node.js 或 PostgreSQL 即可快速啟動與驗證。
-
----
-
-## 二、總體架構與容器編排 (Three-Tier Architecture)
-
-### 2.1 三層式容器拓撲圖
-
-```mermaid
-flowchart TB
-    subgraph ClientLayer["客戶端 (Client Layer)"]
-        Browser["使用者瀏覽器 (Web Browser)"]
-        DBTools["資料庫管理工具 (DBeaver / pgAdmin / DataGrip)"]
-    end
-
-    subgraph DockerNet["Docker Compose 內部虛擬網路 (dbsystem)"]
-        subgraph FrontendBox["前端容器 : dbsystem-frontend-1"]
-            Nginx["Nginx Web Server (:80)"]
-            SPA["Vue 3 SPA (靜態資源 Dist)"]
-            Nginx --> SPA
-        end
-
-        subgraph BackendBox["後端容器 : dbsystem-backend-1"]
-            ArtisanServer["PHP 8.4 Alpine CLI / Laravel 13 (:8000)"]
-            APIRouter["API Router (routes/api.php)"]
-            Controllers["業務邏輯控制器 (Controllers)"]
-            ORM["Eloquent ORM (Active Record)"]
-            ArtisanServer --> APIRouter --> Controllers --> ORM
-        end
-
-        subgraph DBBox["資料庫容器 : dbsystem-db-1"]
-            PGCore["PostgreSQL 18 Database Engine (:5432)"]
-            PGData[("具名資料卷 (db-data 持久化儲存)")]
-            PGCore --- PGData
-        end
-    end
-
-    Browser -->|"1. 瀏覽頁面 (HTTP: localhost:5173)"| Nginx
-    Browser -->|"2. API 請求 (REST JSON: localhost:8000)"| ArtisanServer
-    DBTools -.->|"3. 外部管理連線 (localhost:5432)"| PGCore
-    ORM -->|"4. 內部 SQL 查詢 (db:5432)"| PGCore
-```
-
----
-
-### 2.2 容器服務與網路埠號配置
-
-| 服務名稱 | 容器實體名稱 | 內部監聽 Port | 外部映射 Port | 核心技術與設定 |
-| :--- | :--- | :--- | :--- | :--- |
-| **frontend** | `dbsystem-frontend-1` | `80` (Nginx) | `5173` (`${FRONTEND_PORT}`) | **Node 22 多階段建置 ➔ Nginx Alpine 靜態託管**<br>設定 `try_files $uri $uri/ /index.html` 支援 HTML5 History 路由。 |
-| **backend** | `dbsystem-backend-1` | `8000` (Artisan) | `8000` (`${BACKEND_PORT}`) | **PHP 8.4 CLI Alpine + Laravel 13**<br>自建擴展模組：`pdo_pgsql`, `pgsql`, `bcmath`, `intl`, `zip`, `opcache`。<br>掛載宿主機 `.env` 與 `./database/seed-data`。 |
-| **db** | `dbsystem-db-1` | `5432` (PostgreSQL) | `5432` (`${DB_PORT}`) | **PostgreSQL 18 官方映像**<br>使用具名 Volume `db-data` 掛載於 `/var/lib/postgresql`，確保重啟不遺失資料。 |
-
----
-
-### 2.3 啟動相依性與健康檢查機制 (Healthcheck)
-
-在分散式容器架構中，避免「後端啟動時資料庫尚未完成初始化」是關鍵。  
-本專案在 `docker-compose.yml` 設置了原生健康檢查：
-
-```yaml
-services:
-  db:
-    image: postgres:18
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
-  backend:
-    depends_on:
-      db:
-        condition: service_healthy
-```
-
-- 容器 `db` 每 5 秒執行一次 `pg_isready` 指令確認連線埠與資料庫狀態。
-- 容器 `backend` 設置 `condition: service_healthy`，只有在 PostgreSQL 確定可接收 Query 時才會啟動，徹底杜絕連線拒絕錯誤。
-- 前端 `frontend/src/App.vue` 內建健康檢查請求，載入時即向 `/api/health` 探測，實時顯示綠燈連線狀態。
-
----
-
-## 三、資料庫領域模型與 ER 詳解 (Database Domain & ERD)
-
-本專案資料庫總計規劃 **29 張資料表**，完整覆蓋電商、社交、遊戲型錄與管理審計四大維度。
-
-### 3.1 完整實體關係圖 (Mermaid ER Diagram)
-
-```mermaid
-erDiagram
-    %% 身份繼承與使用者
-    USERS ||--o| PLAYERS : "1:1 類別特化 (user_id)"
-    USERS ||--o| MERCHANT_MEMBERS : "1:1 類別特化 (user_id)"
-    USERS ||--o| ADMINS : "1:1 類別特化 (user_id)"
-    USERS ||--o{ OPERATE_RECORDS : "發起操作"
-
-    MERCHANTS ||--o{ MERCHANT_MEMBERS : "包含成員 (merchant_id)"
-
-    %% 玩家主軸
-    PLAYERS ||--|| CARTS : "擁有購物車 (1:1, player_id)"
-    PLAYERS ||--|| LIBRARIES : "擁有個人庫藏 (1:1, player_id)"
-    PLAYERS ||--o{ ORDERS : "成立購買訂單 (player_id)"
-    PLAYERS ||--o{ REVIEWS : "發表評分評論 (player_id)"
-    PLAYERS ||--o{ PLAYER_GAME : "遊玩紀錄與統計 (player_id)"
-    PLAYERS ||--o{ FRIEND : "玩家好友關聯 (player_id / friend_id)"
-    PLAYERS ||--o{ REPORTS : "發起玩家檢舉 (player_id)"
-    MERCHANT_MEMBERS ||--o{ REPORTS : "發起商戶申訴 (merchant_member_id)"
-
-    %% 管理與稽核
-    ADMINS ||--o{ ADMIN_REPORT : "指派審理 (admin_id)"
-    REPORTS ||--o{ ADMIN_REPORT : "被審查 (report_id)"
-    ADMINS ||--o{ ADMIN_OPERATE_RECORD : "管理員複核 (admin_id)"
-    OPERATE_RECORDS ||--o{ ADMIN_OPERATE_RECORD : "記錄審計 (operate_record_id)"
-
-    %% 交易與明細
-    ORDERS ||--|{ ORDER_ITEMS : "包含商品明細 (order_id)"
-    CARTS ||--o{ CART_GAME : "暫存購物清單 (cart_id)"
-    LIBRARIES ||--o{ LIBRARY_GAME : "收錄遊戲 (player_id)"
-
-    %% 遊戲主體與規格
-    CATEGORIES ||--o{ GAMES : "主分類 (category_id)"
-    GAMES ||--o{ GAME_TAG : "關聯標籤 (N:M)"
-    TAGS ||--o{ GAME_TAG : "被引用"
-    GAMES ||--o{ ORDER_ITEMS : "銷售項目 (game_id)"
-    GAMES ||--o{ CART_GAME : "加入購物車 (game_id)"
-    GAMES ||--o{ LIBRARY_GAME : "收納至庫藏 (game_id)"
-    GAMES ||--o{ PLAYER_GAME : "遊戲對象 (game_id)"
-    GAMES ||--o{ REVIEWS : "被評論對象 (game_id)"
-    GAMES ||--o{ GAME_LANGUAGES : "多語言支援 (1:N)"
-    GAMES ||--o{ GAME_PLATFORMS : "多平台支援 (1:N)"
-    GAMES ||--o{ REQUIREMENTS : "硬體配備需求 (1:N)"
-    GAMES ||--o{ MEDIA : "圖片影片素材 (1:N)"
-```
-
----
-
-### 3.2 六大核心業務模組解析
-
-#### 模組 1：使用者與類別繼承身份系統 (User & Role Specialization)
-採用關聯式資料庫的 **類別表格繼承（Class Table Inheritance / Table-per-Type）** 範式：
-- `users`：所有帳號的父表，儲存全域唯一憑證 `email`、雜湊密碼 `password`、儲值電子錢包餘額 `wallet` 與註冊時間 `register_date`。
-- `players`：一般消費玩家，其主鍵 `user_id` 既是 PK 也是外鍵直接指向 `users.id`（`cascadeOnDelete`），延伸玩家暱稱 `name`。
-- `merchants`：遊戲開發商/發行公司主體，儲存廠商名稱 `name`、說明 `description`、國家地區 `region` 與創立日期 `found_date`。
-- `merchant_members`：廠商開發者/職員，主鍵 `user_id` 繼承自 `users.id`，並透過外鍵 `merchant_id` 歸屬於特定商戶，包含職位層級 `level` 與加入日期 `join_date`。
-- `admins`：最高營運管理員，主鍵 `user_id` 繼承自 `users.id`，具備權限等級 `level`。
-
-#### 模組 2：遊戲商品型錄與多維規格模組 (Game Catalog & Multi-Dimension Specs)
-- `games`：平台商品核心主表。記錄遊戲名稱 `name`、定價 `price`、累計銷量 `sell_num`、發售日 `publish_at`、分級 `age_rate`、版本號 `version` 與最後更新時間 `last_update`。
-- `categories`：單一主分類（如 Adventure、Indie），每款遊戲外鍵綁定一個 `category_id`（刪除防護 `restrictOnDelete`），附帶分類描述 `description`。
-- `tags` & `game_tag`：多對多（N:M）彈性標籤機制（如 Metroidvania、Souls-like、Programming），輔助搜尋與交叉標籤推薦。
-- `game_languages`：多值屬性弱實體表，複合主鍵 `(game_id, language)`，精確紀錄遊戲支援的各種語系（英文、繁中、日文等）。
-- `game_platforms`：多值屬性弱實體表，複合主鍵 `(game_id, platform)`，紀錄支援平台（Windows, macOS, Linux, PS5, Switch 等）。
-- `requirements`：硬體配備規格表，以 `(game_id, type)` 構成唯一性，區分 `minimum`（最低配置）與 `recommended`（建議配置），包含 `os`, `cpu`, `ram`, `gpu`, `storage`，並設計 `others` 欄位為 PostgreSQL 原生 **`JSONB`** 格式，保留彈性擴充空間。
-- `media`：宣傳素材庫，儲存高畫質截圖、預告片影片 URL 與素材類別 `type`。
-
-#### 模組 3：購物商務與訂單處理模組 (E-Commerce & Orders)
-- `carts` & `cart_game`：
-  - 每位玩家具備唯一專屬購物車（1:1 綁定，`player_id` 為主鍵）。
-  - `cart_game` 以複合主鍵 `(cart_id, game_id)` 暫存選購項目。
-- `orders` & `order_items`：
-  - 玩家結帳時建立 `orders` 訂單表頭，記錄玩家代碼 `player_id` 與下單時間 `datetime`。
-  - `order_items` 採複合主鍵 `(order_id, id)`，明確記錄單筆訂單購買的每一筆品項，並外鍵關聯至被購買的遊戲 `game_id`（`restrictOnDelete`，防止已售出遊戲被誤刪造成帳務孤立）。
-
-#### 模組 4：個人數位庫藏與遊玩歷程 (Digital Assets & Game Library)
-- `libraries` & `library_game`：
-  - 玩家完成付款後，系統賦予數位產權（Entitlement）。
-  - 每個玩家擁有唯一的 `libraries`（`player_id` 為主鍵），在 `library_game` 中以 `(player_id, game_id)` 複合主鍵永久登記擁有權。
-- `player_game`：
-  - 統計玩家與各遊戲間的交互數據（如累計遊玩時數、最後啟動時間、成就歷程等）。
-
-#### 模組 5：社群評價與雙向好友 (Community & Social Network)
-- `reviews`：玩家已購遊戲的心得與評價系統，外鍵雙向綁定 `players` 與 `games`。
-- `friend`：玩家間的好友關係表，以複合主鍵 `(player_id, friend_id)` 建立雙向社交名單。
-
-#### 模組 6：客服申訴、仲裁分派與稽核日誌 (Customer Support & Audit Trail)
-- `reports`：平台申訴處理中心，接收玩家或廠商成員提交之爭議檢舉，包含進度狀態 `status`、審核結果 `result` 與內文 `content`。
-- `admin_report`：管理員處理分派中介表，以 `(admin_id, report_id)` 複合主鍵建立責任歸屬。
-- `operate_records` & `admin_operate_record`：紀錄全站使用者的關鍵操作行為與管理員的專屬審計日誌。
-
----
-
-### 3.3 嚴謹的資料完整性與約束設計 (Integrity Constraints)
-
-本系統不單依賴應用層（Laravel）驗證，更在 PostgreSQL 底層直接注入了強大的 CHECK 約束與關聯保護：
-
-1. **金額與銷售量非負數約束** (`games` 表)：
-   ```sql
-   ALTER TABLE games ADD CONSTRAINT games_price_nonnegative CHECK (price >= 0);
-   ALTER TABLE games ADD CONSTRAINT games_sell_num_nonnegative CHECK (sell_num >= 0);
-   ```
-   *防止定價為負或銷量因邏輯瑕疵出現負數。*
-
-2. **好友關係防自環約束** (`friend` 表)：
-   ```sql
-   ALTER TABLE friend ADD CONSTRAINT friend_no_self_reference_check CHECK (player_id <> friend_id);
-   ```
-   *防止使用者在資料庫中將自己加入好友名冊。*
-
-3. **檢舉來源嚴格互斥約束 (XOR)** (`reports` 表)：
-   ```sql
-   ALTER TABLE reports
-   ADD CONSTRAINT reports_exactly_one_reporter_check
-   CHECK (
-       (player_id IS NOT NULL AND merchant_member_id IS NULL)
-       OR
-       (player_id IS NULL AND merchant_member_id IS NOT NULL)
-   );
-   ```
-   > [!IMPORTANT]
-   > 這是本資料庫最精巧的設計之一：優雅解決了多態檢舉人（Polymorphic Reporter）問題。  
-   > 透過此 CHECK 約束，確保檢舉案件**「必且只能由玩家或商戶成員其中一方發起」**，杜絕無人認領的匿名案件或兩者兼具的混亂狀態。
-
-4. **硬體配備規格唯一性** (`requirements` 表)：
-   - `UNIQUE (game_id, type)`：確保單一遊戲至多只能有一份最低配置（minimum）或建議配置（recommended）。
-
-5. **外鍵關聯刪除防護與級聯策略**：
-   - 使用者刪除帳號時，個人資料、購物車、庫藏皆透過 `cascadeOnDelete()` 進行聯級清除。
-   - 商業重要主檔（如 `categories` 之於 `games`、`games` 之於 `order_items`）則設定 `restrictOnDelete()`，保護歷史交易數據與型錄完整性，避免懸空外鍵。
-
----
-
-## 四、後端 Eloquent ORM 模型映射與資料表結構
-
-專案在 `backend/app/Models/` 中為所有核心實體建立了完整的物件導向映射（Active Record），以下整理各 Model 與資料表的映射關係：
-
-| Model 類別 | 對應資料表 | 主鍵設定 (Primary Key) | 關鍵屬性 (Fillable / Casts) | Eloquent 關聯方法 |
-| :--- | :--- | :--- | :--- | :--- |
-| **`User`** | `users` | `id` (Auto-increment) | `email`, `wallet` (decimal:2), `password` (hashed), `register_date` (datetime) | `player()`: HasOne<br>`admin()`: HasOne<br>`merchantMember()`: HasOne |
-| **`Player`** | `players` | `user_id` (Non-incrementing) | `user_id`, `name` | `user()`: BelongsTo(`User`) |
-| **`Admin`** | `admins` | `user_id` (Non-incrementing) | `user_id`, `name`, `level` | `user()`: BelongsTo(`User`) |
-| **`Merchant`** | `merchants` | `id` (Auto-increment) | `name`, `description`, `region`, `found_date` (date) | `games()` / `members()`: HasMany(`MerchantMember`) |
-| **`MerchantMember`** | `merchant_members` | `user_id` (Non-incrementing) | `user_id`, `merchant_id`, `name`, `join_date` (datetime), `level` | `user()`: BelongsTo(`User`)<br>`merchant()`: BelongsTo(`Merchant`) |
-| **`Category`** | `categories` | `id` (Auto-increment) | `name`, `description` | `games()`: HasMany(`Game`) |
-| **`Tag`** | `tags` | `id` (Auto-increment) | `name`, `description` | `games()`: BelongsToMany(`Game`, `game_tag`) |
-| **`Game`** | `games` | `id` (Auto-increment) | `category_id`, `name`, `description`, `publish_at` (datetime), `sell_num`, `version`, `price` (decimal:2), `age_rate`, `last_update` (datetime) | `category()`: BelongsTo(`Category`)<br>`tags()`: BelongsToMany(`Tag`)<br>`requirements()`: HasMany(`Requirement`)<br>`media()`: HasMany(`Media`)<br>`orderItems()`: HasMany(`OrderItem`) |
-| **`Cart`** | `carts` | `player_id` (Non-incrementing) | `player_id` | `player()`: BelongsTo(`Player`)<br>`games()`: BelongsToMany(`Game`, `cart_game`) |
-| **`Order`** | `orders` | `id` (Auto-increment) | `player_id`, `datetime` (datetime) | `player()`: BelongsTo(`Player`)<br>`orderItems()`: HasMany(`OrderItem`) |
-| **`OrderItem`** | `order_items` | `(order_id, id)` (複合主鍵) | `order_id`, `game_id` | `order()`: BelongsTo(`Order`)<br>`game()`: BelongsTo(`Game`) |
-| **`Library`** | `libraries` | `player_id` (Non-incrementing) | `player_id` | `player()`: BelongsTo(`Player`)<br>`games()`: BelongsToMany(`Game`, `library_game`) |
-| **`Requirement`** | `requirements` | `id` (Auto-increment) | `game_id`, `type`, `os`, `cpu`, `ram`, `gpu`, `storage`, `others` (array/jsonb) | `game()`: BelongsTo(`Game`) |
-| **`Media`** | `media` | `id` (Auto-increment) | `game_id`, `type`, `url` | `game()`: BelongsTo(`Game`) |
-| **`Review`** | `reviews` | `id` (Auto-increment) | `player_id`, `game_id`, `datetime` (datetime), `content` | `player()`: BelongsTo(`Player`)<br>`game()`: BelongsTo(`Game`) |
-| **`Report`** | `reports` | `id` (Auto-increment) | `player_id`, `merchant_member_id`, `datetime` (datetime), `status`, `result`, `content` | `player()`: BelongsTo(`Player`)<br>`merchantMember()`: BelongsTo(`MerchantMember`)<br>`admin()`: BelongsToMany(`Admin`, `admin_report`) |
-| **`OperateRecord`** | `operate_records` | `id` (Auto-increment) | `user_id`, `datetime` (datetime), `log` | `user()`: BelongsTo(`User`)<br>`admin()`: BelongsToMany(`Admin`, `admin_operate_record`) |
-
----
-
-## 五、種子資料管線與自動化填充 (Seeder Pipeline)
-
-專案建立了高度自動化的資料填充管線，將宣告式資料（Seed Data Arrays）與資料庫寫入邏輯（Seeders）徹底分離：
+## 二、三層架構與容器
 
 ```mermaid
 flowchart LR
-    subgraph HostFiles["宿主機專案目錄"]
-        SeedDataDir["database/seed-data/*.php<br>(Categories, Tags, Merchants, Games)"]
+    Browser["瀏覽器"]
+    Tools["psql 或資料庫管理工具"]
+
+    subgraph Compose["Docker Compose 專案 dbsystem"]
+        Frontend["frontend · Nginx 提供 Vue SPA"]
+        Backend["backend · Laravel API"]
+        DB[("db · PostgreSQL 18")]
+        Volume[("db-data 資料卷")]
+        DB --- Volume
+        Backend -->|"db:5432"| DB
     end
 
-    subgraph ContainerMount["容器掛載 (/var/www/seed-data)"]
-        MountPoint["Volume Mount 掛載點"]
-    end
-
-    subgraph SeederExecution["Laravel Seeder 執行鏈 (DatabaseSeeder)"]
-        CatSeed["CategorySeeder"]
-        TagSeed["TagSeeder"]
-        MerSeed["MerchantSeeder"]
-        GameSeed["GameSeeder"]
-        CatSeed --> TagSeed --> MerSeed --> GameSeed
-    end
-
-    subgraph DBEngine["PostgreSQL 18 關聯庫"]
-        Tables[("games, categories, tags,<br>game_languages, game_platforms")]
-    end
-
-    SeedDataDir -->|"docker-compose volume"| MountPoint
-    MountPoint -->|"require 載入陣列"| SeederExecution
-    GameSeed -->|"updateOrCreate + sync + diff 插入"| Tables
+    Browser -->|"localhost:5173 · 頁面與靜態檔"| Frontend
+    Browser -->|"localhost:8000 · JSON API"| Backend
+    Tools -->|"localhost:5432"| DB
 ```
 
-### 資料種子處理亮點：
-1. **多對多標籤同步**：`GameSeeder` 自動依標籤名稱查出對應主鍵，呼叫 `$game->tags()->sync($tagIds)` 自動維護中介表 `game_tag`。
-2. **多語系與平台動態 Diff 同步**：
-   `GameSeeder` 讀取 `Games.php` 中的 `languages` 與 `platforms` 陣列後，透過原生查詢比較資料庫現有記錄，刪除已取消支援的項目，並將新支援的項目批次寫入 `game_languages` 與 `game_platforms`，附帶即時時間戳記。
-3. **安全重複執行 (Idempotent)**：所有 Seeder 皆採用 `updateOrCreate`，重複執行 `php artisan db:seed` 不會產生重複衝突髒資料。
+| 服務 | 容器內部埠 | 預設主機埠 | 實作 |
+| --- | --- | --- | --- |
+| `frontend` | `80` | `5173`（`FRONTEND_PORT`） | Node 22 建置 Vue 3、Vue Router 5、Pinia 及 Vite 8 前端。Nginx Alpine 提供靜態檔，並將 SPA 路徑回退至 `index.html`。 |
+| `backend` | `8000` | `8000`（`BACKEND_PORT`） | Laravel 13（鎖定 `v13.32.0`）。Composer 2 安裝 PHP 依賴，Node 22 建置 Laravel 資產，PHP 8.4.27 CLI Alpine 執行 `artisan serve`。 |
+| `db` | `5432` | `5432`（`DB_PORT`） | PostgreSQL 18。資料存放於掛載到 `/var/lib/postgresql` 的具名資料卷 `db-data`。 |
 
----
+- `backend` 等待 `db` 的 `pg_isready` 健康檢查通過再啟動。`frontend` 依 Compose 的啟動順序接在 `backend` 之後。資料表仍由 Artisan migration 建立。
+- Compose 將工作目錄的 `.env` 掛載到 `/var/www/html/.env`，將 `database/seed-data` 掛載到 `/var/www/seed-data`。後端透過容器網路連到 `db:5432`，`DB_PORT` 變更的是主機端的連接埠。
+- 瀏覽器使用建置時注入的 `VITE_API_URL` 直連 Laravel。Compose 會設成 `http://localhost:<BACKEND_PORT>`。直接用 Vite 開發時，`ApiClient.js` 的預設值是 `http://localhost:8000`。
+- `/api/health` 只回傳 Laravel 後端狀態，不查詢資料庫。Laravel 也註冊了 `/up`。前端根元件 `App.vue` 負責版面與路由內容，沒有健康狀態指示器。
 
-## 六、端到端核心業務資料流 (End-to-End Business Flow)
+設定來源：[docker-compose.yml](docker-compose.yml)、[前端 Dockerfile](frontend/Dockerfile)、[Nginx 設定](frontend/nginx.conf)、[後端 Dockerfile](backend/Dockerfile)。
 
-以平台最重要的**「玩家下單結帳與入庫流程」**為例，說明資料如何在前端、API 與 PostgreSQL 交易中穿梭：
+## 三、資料庫結構
+
+目前有 **30 個 migration 檔案**，共定義 **25 張業務資料表**和 **6 張 Laravel／Sanctum 支援表**。支援表為 `cache`、`cache_locks`、`jobs`、`job_batches`、`failed_jobs` 和 `personal_access_tokens`。Laravel 執行遷移時另會建立 `migrations` 表。
+
+### 3.1 實體關係圖
+
+```mermaid
+erDiagram
+    users ||--o| players : "玩家身分"
+    users ||--o| merchant_members : "商家成員身分"
+    users ||--o| admins : "管理員身分"
+    users ||--o{ operate_records : "操作"
+    merchants ||--o{ merchant_members : "成員"
+    merchants |o--o{ games : "關聯商家"
+    categories ||--o{ games : "主分類"
+
+    games ||--o{ game_tag : "標籤關聯"
+    tags ||--o{ game_tag : "被關聯"
+    games ||--o{ game_languages : "語言"
+    games ||--o{ game_platforms : "平台"
+    games ||--o{ requirements : "系統需求"
+    games ||--o{ media : "媒體素材"
+
+    players ||--|| carts : "擁有購物車"
+    players ||--|| libraries : "擁有庫藏"
+    players ||--o{ orders : "下單"
+    orders ||--|{ order_items : "明細"
+    games ||--o{ order_items : "訂單品項"
+    carts ||--o{ cart_game : "購物項目"
+    games ||--o{ cart_game : "加入購物車"
+    libraries ||--o{ library_game : "庫藏項目"
+    games ||--o{ library_game : "收錄遊戲"
+
+    players ||--o{ reviews : "評論"
+    games ||--o{ reviews : "收到評論"
+    players ||--o{ friend : "發送"
+    players ||--o{ friend : "接收"
+
+    players |o--o{ reports : "玩家檢舉"
+    merchant_members |o--o{ reports : "商家成員檢舉"
+    admins ||--o{ admin_report : "分派"
+    reports ||--o{ admin_report : "處理案件"
+    admins ||--o{ admin_operate_record : "稽核關聯"
+    operate_records ||--o{ admin_operate_record : "關聯紀錄"
+```
+
+### 3.2 業務資料表與主鍵
+
+| 資料表 | 主鍵 | 用途與欄位 |
+| --- | --- | --- |
+| `users` | `id` | 帳號，包含唯一的 `email`、`password`、錢包餘額 `wallet` 和 `register_date`。 |
+| `players` | `user_id` | 外鍵指向 `users.id`，記錄玩家 `name`。 |
+| `merchants` | `id` | 商家名稱、描述、地區 `region`、成立日期 `found_date`。 |
+| `merchant_members` | `user_id` | 帳號延伸身分，經 `merchant_id` 隸屬商家，記錄姓名、`join_date` 和 `level`。 |
+| `admins` | `user_id` | 帳號延伸身分，記錄管理員姓名與 `level`。 |
+| `games` | `id` | 遊戲名稱、描述、發行日、版本、分級、更新時間與 `price`。每款遊戲屬於一個分類，可連結一個商家（`merchant_id` 可空）。 |
+| `categories` | `id` | 遊戲主分類，名稱唯一。 |
+| `tags` | `id` | 標籤字典，名稱唯一。 |
+| `game_tag` | `(game_id, tag_id)` | 遊戲與標籤的多對多關聯。 |
+| `game_languages` | `(game_id, language)` | 每款遊戲支援的語言。 |
+| `game_platforms` | `(game_id, platform)` | 每款遊戲支援的平台。 |
+| `requirements` | `(game_id, requirement_id)` | 記錄最低或建議配備的 `type`、`os`、`cpu`、`ram`、`gpu`、`storage` 和 JSONB `others`。 |
+| `media` | `(game_id, url_no)` | 每款遊戲的媒體序號、類型與 URL。 |
+| `carts` | `player_id` | 每位玩家恰有一筆購物車，主鍵參照 `players.user_id`。 |
+| `cart_game` | `(player_id, game_id)` | 購物車與遊戲的多對多關聯，兩欄分別參照 `carts.player_id` 與 `games.id`。 |
+| `orders` | `id` | 訂單表頭，記錄 `player_id` 與 `datetime`。 |
+| `order_items` | `(order_id, id)` | `id` 為訂單內的明細序號。明細分別參照 `orders.id` 與 `games.id`。 |
+| `libraries` | `player_id` | 每位玩家恰有一筆庫藏。主鍵同時參照 `players.user_id`。 |
+| `library_game` | `(player_id, game_id)` | 庫藏收錄的遊戲，`player_id` 參照 `libraries.player_id`。 |
+| `reviews` | `id` | 連結玩家與遊戲，記錄評論內容和時間。 |
+| `friend` | `(requester_id, receiver_id)` | 有方向的好友關聯，兩個欄位都參照 `players.user_id`。 |
+| `reports` | `id` | 檢舉來源、時間、狀態、結果與內容。來源包含 `reporter_role` 和兩個可空的來源外鍵。 |
+| `admin_report` | `(admin_id, report_id)` | 管理員與檢舉案件的多對多關聯。 |
+| `operate_records` | `id` | 記錄使用者、操作時間與 `log`。 |
+| `admin_operate_record` | `(admin_id, operate_record_id)` | 管理員與操作紀錄的多對多關聯。 |
+
+### 3.3 資料完整性
+
+- `games.price` 是 `decimal(12,2)`，`games_price_nonnegative` 限制金額須大於或等於零。銷量由訂單明細的筆數算出，API 仍使用 `sell_num` 欄名。
+- `friend_no_self_reference_check` 要求 `requester_id` 與 `receiver_id` 不同。複合主鍵限制同方向的關聯只能出現一次。
+- `reports_reporter_role_check` 要求 `reporter_role = player` 時填 `player_id`，`reporter_role = merchant_member` 時填 `merchant_member_id`。另一個來源外鍵須為空。
+- 遊戲仍被訂單明細引用時，外鍵限制刪除該遊戲。分類或商家仍被遊戲引用時，同樣限制刪除。檢舉及操作紀錄也會限制刪除其來源身分或帳號。
+- 級聯刪除用於角色資料、購物車、庫藏和多張明細／關聯表。能否刪除父列仍取決於其他表上的限制外鍵。
+- PostgreSQL 在新增玩家的同一交易內建立空庫藏。`players.user_id` 也透過延後至交易提交時檢查的外鍵參照 `libraries.player_id`，確保每位玩家都有庫藏。遷移會為既有玩家補建缺少的庫藏。[Library migration](backend/database/migrations/2026_11_14_024703_ensure_each_player_has_a_library.php)、[PostgreSQL 外鍵約束](https://www.postgresql.org/docs/18/sql-createtable.html#SQL-CREATETABLE-PARMS-DEFERRABLE)
+- 購物車同樣會在新增玩家時建立，並透過延後檢查的外鍵保證一對一。遷移會補建既有玩家的購物車，並重新命名 `cart_game.cart_id` 與 `order_items.item_no`，保留原有資料與外鍵。[Order／Cart migration](backend/database/migrations/2026_11_14_034848_align_cart_and_order_with_schema.php)
+
+結構來源：[Laravel migrations](backend/database/migrations)。
+
+## 四、Eloquent 模型與關聯
+
+下表以模型已宣告的方法為準。資料表主鍵與欄位由上一節的 migration 定義。
+
+| 模型 | 主要關聯與轉型 |
+| --- | --- |
+| `User` | `player()`、`admin()`、`merchantMember()`。錢包轉為兩位小數，密碼雜湊且在序列化時隱藏，註冊時間轉為日期時間。 |
+| `Player` | `user()`、`library()`，另宣告 `sentFriendships()`、`receivedFriendships()`。 |
+| `Admin` | `user()` 連回帳號。 |
+| `Merchant` | `games()` 透過 `games.merchant_id` 取得遊戲，`found_date` 轉為日期。 |
+| `MerchantMember` | `user()` 及 `merchant()`。 |
+| `Category` | `games()` 取得該分類下的遊戲。 |
+| `Tag` | `games()` 透過 `game_tag` 取得關聯遊戲。 |
+| `Game` | `category()`、`merchant()`、`tags()`、`libraries()`、`requirements()`、`media()`、`orderItems()`。價格轉為兩位小數，發行與更新時間轉為日期時間。 |
+| `Cart` | `player()` 透過 `players.user_id` 取得玩家，`games()` 透過 `cart_game` 取得購物車項目。 |
+| `Order` | `player()`、`orderItems()`。 |
+| `OrderItem` | `order()`、`game()`。 |
+| `Library` | 以 `player_id` 為主鍵，`player()` 連回玩家，`games()` 透過 `library_game` 取得該庫藏的遊戲。 |
+| `Requirement` | `game()`，`others` 轉為陣列。 |
+| `Media` | `game()`。 |
+| `Review` | `player()`、`game()`。 |
+| `Report` | `player()`、`merchantMember()`、`admin()`，`reporter` 存取器依 `reporter_role` 取回來源。 |
+| `OperateRecord` | `user()`，`admin()` 透過 `admin_operate_record` 取得管理員。 |
+
+`OrderItem`、`Media` 與 `Requirement` 使用複合主鍵。結帳新增 `OrderItem` 時會指定訂單內的明細序號。`Player` 的好友方法引用了目前缺少的 `Friend` 模型，且 `HasMany` 的匯入名稱拼成 `HaMany`。
+
+模型來源：[backend/app/Models](backend/app/Models)。
+
+## 五、前端資料流與 API
+
+### 5.1 前端頁面
+
+| Vue 路由 | 資料來源與畫面行為 |
+| --- | --- |
+| `/` | `HomeView` 透過 Pinia 載入 `GET /api/games` 的第一頁，在前端選出最多 5 款精選，並產生新品、熱門、價格區間和分類／標籤區塊。 |
+| `/games` | `GamesView` 將關鍵字、分類、標籤和排序放入網址 query，由 `GameRepository` 傳給 `GET /api/games`。分類和標籤選項由已載入的遊戲型錄擷取。 |
+| `/games/:id` | `GameDetailView` 使用 `GET /api/games/{id}`，呈現商家、媒體、語言、平台、版本、銷量和配備。配備分頁由前端依 `os` 文字判斷。 |
+| `/library` | `LibraryView` 透過 `LibraryRepository` 載入玩家清單、庫藏摘要及遊戲清單。遊戲卡片連到既有的遊戲詳情路由。 |
+| `/cart` | `CartView` 顯示已登入玩家的遊戲、錢包餘額及合計，支援加入、移除及結帳。 |
+| `/orders` | `OrdersView` 分頁顯示已登入玩家的訂單與遊戲明細。 |
 
 ```mermaid
 sequenceDiagram
-    autonumber
-    actor Player as 玩家瀏覽器 (Client)
-    participant Vue as 前端應用 (Vue 3 / client.js)
-    participant API as 後端 API (Laravel 13)
-    participant DB as 資料庫 (PostgreSQL 18)
+    actor Player as 玩家瀏覽器
+    participant Vue as Vue 頁面
+    participant Store as Pinia 與 GameRepository
+    participant API as Laravel GameController
+    participant DB as PostgreSQL
 
-    Player->>Vue: 1. 於購物車頁面點選「確認結帳」
-    Vue->>API: 2. 發送結帳請求 POST /api/orders/checkout
-    
-    rect rgb(240, 248, 255)
-    Note over API,DB: 開始資料庫交易 (BEGIN TRANSACTION)
-    API->>DB: 3. 鎖定查詢玩家錢包 (SELECT wallet FROM users WHERE id = :user_id FOR UPDATE)
-    API->>DB: 4. 計算購物車總金額 (SELECT SUM(price) FROM games JOIN cart_game ...)
-    
-    alt 餘額不足 (wallet < total)
-        API-->>Vue: 回傳 400 Bad Request (錢包餘額不足)
-        Vue-->>Player: 提示「餘額不足，請先加值」
-    else 餘額足夠
-        API->>DB: 5. 扣減電子錢包 (UPDATE users SET wallet = wallet - :total)
-        API->>DB: 6. 建立主訂單 (INSERT INTO orders (player_id, datetime))
-        API->>DB: 7. 建立訂單明細 (INSERT INTO order_items (order_id, game_id))
-        API->>DB: 8. 將遊戲寫入玩家個人庫藏 (INSERT INTO library_game (player_id, game_id))
-        API->>DB: 9. 累計遊戲銷量 (UPDATE games SET sell_num = sell_num + 1)
-        API->>DB: 10. 清空購物車對應項目 (DELETE FROM cart_game WHERE cart_id = :player_id)
-        API->>DB: 11. 寫入操作日誌 (INSERT INTO operate_records)
-        Note over API,DB: 提交交易 (COMMIT TRANSACTION)
-        API-->>Vue: 回傳 200 OK (結帳成功，回傳訂單資料)
-        Vue-->>Player: 頁面切換至個人遊戲庫 (顯示已入庫遊戲)
-    end
+    Player->>Vue: 開啟遊戲詳情
+    Vue->>Store: 依路由 id 載入資料
+    Store->>API: GET /api/games/{id}
+    API->>DB: 查詢遊戲、訂單明細筆數及關聯資料
+    alt 找到遊戲
+        DB-->>API: 遊戲、分類、標籤、媒體、商家及規格
+        API-->>Store: GameResource JSON
+        Store-->>Vue: Game、Media、Requirement 顯示模型
+        Vue-->>Player: 顯示遊戲詳情
+    else 找不到遊戲
+        API-->>Store: 404
+        Store-->>Vue: 載入失敗訊息
+        Vue-->>Player: 顯示錯誤狀態
     end
 ```
 
----
+`GameRepository` 目前只取 `response.data`，未處理分頁的 `links` 和 `meta`。因此首頁精選只依第一頁資料計算，商城列表也只呈現第一頁。商城前端尚未接上精選、分類、標籤與商家的獨立 API，也未接上價格範圍、排除免費、語言、平台與商家篩選。
 
-## 七、專案目錄結構全景圖 (Directory Structure)
+### 5.2 已註冊的 API
+
+| 方法與路徑 | 查詢或回傳內容 |
+| --- | --- |
+| `GET /api/health` | 回傳 `status: ok` 和後端啟動訊息。 |
+| `GET /api/games` | 分頁遊戲列表。支援名稱搜尋（`ILIKE`）、分類、標籤、價格、排除免費、語言、平台與商家條件。 |
+| `GET /api/games/featured` | 依訂單明細筆數降冪、遊戲 ID 升冪取前 5 筆。 |
+| `GET /api/games/{id}` | 遊戲詳情，額外回傳 `requirements`、`languages`、`platforms`。 |
+| `GET /api/categories` | 分類的 `id`、`name`，依 ID 排序。 |
+| `GET /api/tags` | 標籤的 `id`、`name`，依名稱排序。 |
+| `GET /api/merchants` | 分頁商家列表。支援 `search` 以 `LIKE` 搜尋名稱，依 ID 排序。 |
+| `GET /api/merchants/{id}` | 單筆商家資料，包含 `games_count`。 |
+| `GET /api/players` | 分頁玩家列表。支援 `search` 以 `ILIKE` 搜尋名稱，依 `user_id` 排序。 |
+| `GET /api/players/{id}` | 以 `players.user_id` 查詢單筆玩家，回傳 `user_id` 和 `name`。 |
+| `GET /api/players/{id}/library` | 查詢玩家的庫藏摘要，回傳 `player_id` 與 `games_count`。 |
+| `GET /api/players/{id}/library/games` | 分頁列出玩家庫藏的遊戲，支援按遊戲名稱搜尋。 |
+| `POST /api/shop/session` | 驗證玩家電子郵件與密碼，簽發 8 小時有效的交易憑證。 |
+| `DELETE /api/shop/session` | 撤銷目前使用的交易憑證。 |
+| `GET /api/cart` | 查詢購物車、錢包餘額、遊戲與合計。玩家的購物車尚未補建，或資料庫仍缺少 `cart_game.player_id` 時，回傳 `503` 與 `cart_schema_update_required`。 |
+| `PUT /api/cart/games/{gameId}` | 加入遊戲。重複加入維持一筆，已在庫藏時回傳 409。 |
+| `DELETE /api/cart/games/{gameId}` | 移除遊戲並回傳更新後的購物車。 |
+| `POST /api/cart/checkout` | 驗證畫面上的 `games` 清單，每筆包含遊戲 `id` 與兩位小數的 `price` 字串。結帳成功後回傳新訂單（201）。 |
+| `GET /api/orders` | 分頁查詢自己的訂單與明細，預設每頁 10 筆，上限 100 筆。 |
+| `GET /api/orders/{id}` | 查詢自己的單筆訂單，查無或屬於其他玩家時回傳 404。 |
+
+- 遊戲、商家與玩家的列表都接受 `page` 與 `per_page`，預設每頁 10 筆，上限 100 筆。數字 ID 查無資料時，詳情端點回傳 404。
+- 遊戲列表的條件參數為 `search`、`category_id`、`tag_id`、`min_price`、`max_price`、`exclude_free`、`language`、`platform`、`merchant_id` 和 `sort`。語言與平台以資料庫欄位值比對，例如 `Traditional_Chinese` 和 `windows`。
+- 遊戲排序預設為 `latest`，控制器也有 `oldest`、`price_asc`、`price_desc`、`popular` 的分支。現有 `in:` 驗證規則在逗號後保留空白，前端送出的後四種值會被判為無效（422）。[Laravel 規則參數解析](https://github.com/laravel/framework/blob/v13.32.0/src/Illuminate/Validation/ValidationRuleParser.php#L290-L292)
+- `GameResource` 將 `order_items_count` 輸出為 `sell_num`，並回傳分類、標籤、媒體和可空的商家資訊。`MerchantResource` 包含名稱、描述、地區、成立日期及查出的遊戲數量。
+
+查詢來源：[API 路由](backend/routes/api.php)、[API 控制器](backend/app/Http/Controllers/Api)、[JSON Resource](backend/app/Http/Resources)、[前端遊戲資料存取](frontend/src/api/GameRepository.js)、[Pinia store](frontend/src/stores/gameStore.js)。
+
+### 5.3 Library API
+
+- `{id}` 使用 `players.user_id`，也是 `libraries.player_id`。已存在的玩家即使沒有遊戲，兩個端點都回傳 `200`，摘要的 `games_count` 為 `0`，遊戲列表的 `data` 為 `[]`。查無玩家時回傳 `404`。
+- 遊戲清單從 `Library::games()` 查詢 `library_game` 的關聯遊戲，依遊戲 ID 升冪排序。接受 `page`、`per_page` 與 `search`。每頁預設 10 筆，上限 100 筆，名稱搜尋不分大小寫且最多 255 字元，參數驗證失敗回傳 422。
+- 摘要由 `LibraryResource` 產生。遊戲清單沿用 `GameResource`，包含商家、分類、標籤、媒體和由訂單明細計算的 `sell_num`。分頁回應包含 `data`、`links` 和 `meta`。
+- 庫藏查詢沿用此分支的開發用 GET API，尚未套用登入與庫藏所有權檢查。
+
+例如 `GET /api/players/1/library/games?search=Hollow&per_page=10`。請將 `1` 換成既有的玩家 ID。
+
+實作來源：[LibraryController](backend/app/Http/Controllers/Api/LibraryController.php)、[LibraryResource](backend/app/Http/Resources/LibraryResource.php)。
+
+### 5.4 遊戲庫頁面
+
+從主導覽列點「遊戲庫」，或在「瀏覽」選單開啟。`LibraryRepository` 透過 `GET /api/players` 讀取玩家名單，預設選第一位玩家，並以選定的 `user_id` 查詢庫藏摘要與遊戲清單。玩家選擇是開發用功能，目前沒有登入身分。
+
+- 搜尋依遊戲名稱在後端篩選，頁碼依回應的 `meta.last_page` 顯示。切換玩家時回到該玩家的第一頁，提交搜尋時從第一頁開始。
+- 選定的玩家、關鍵字及頁碼可用網址的 `player`、`search`、`page` 保存，例如 `/library?player=1&search=Hollow&page=2`。
+- 玩家名單為空、庫藏為空、搜尋無結果與載入失敗會分別顯示提示。載入失敗時可在頁面重新載入資料。要看到遊戲卡片，所選玩家的 `library_game` 必須已有遊戲關聯。
+
+實作來源：[LibraryView](frontend/src/views/LibraryView.vue)、[LibraryRepository](frontend/src/api/LibraryRepository.js)。
+
+### 5.5 購物車與訂單流程
+
+1. 從遊戲詳情點「加入購物車」。已登入的玩家會直接加入遊戲，其他玩家可在購物車頁登入後確認。交易頁使用既有玩家的電子郵件與密碼，憑證存於該分頁的 `sessionStorage`。Laravel Sanctum 根據憑證辨識玩家，購物車與訂單 API 的玩家 ID 取自登入身分。[Laravel Sanctum](https://laravel.com/docs/13.x/sanctum#api-token-authentication)
+2. 結帳時，後端鎖定使用者與購物車，核對各遊戲的現行價格，再使用十進位金額計算合計。購物車品項或單價變更、或包含已擁有的遊戲時回傳 409。餘額不足回傳 422。
+3. 交易內建立一筆 `orders` 及至少一筆 `order_items`，扣除 `users.wallet`，寫入 `library_game` 並清除 `cart_game`。整筆交易成功後，前端跳至訂單紀錄。重複送出時，已購買的品項已從購物車移除，原本的結帳清單會被拒絕。
+4. 訂單紀錄依圖面的欄位顯示訂單時間、品項序號及遊戲。圖面沒有成交單價、結帳合計或外部付款欄位，因此歷史頁只呈現訂單與遊戲明細。
+
+購物車頁在登入後讀取 `GET /api/cart`。頁面切換、登出或重新載入時，舊請求可以取消，避免先前的結果覆蓋目前的購物車。若收到資料庫更新提示，請依[登入後無法載入購物車](#83-登入後無法載入購物車)的步驟處理。購物車查詢使用 Laravel 已安裝的十進位運算套件計算合計，沒有商品時回傳 `0.00`。
+
+實作來源：[CartController](backend/app/Http/Controllers/Api/CartController.php)、[OrderController](backend/app/Http/Controllers/Api/OrderController.php)、[CartView](frontend/src/views/CartView.vue)、[OrdersView](frontend/src/views/OrdersView.vue)。
+
+## 六、種子資料
+
+`database/seed-data/` 的 PHP 陣列由 Laravel Seeder 載入。`DatabaseSeeder` 的執行順序如下。
+
+1. `CategorySeeder` → `TagSeeder` → `MerchantSeeder`
+2. `GameSeeder` → `RequirementSeeder` → `MediaSeeder`
+3. `UserSeeder` → `PlayerSeeder` → `AdminSeeder` → `MerchantMemberSeeder`
+4. `CartSeeder` → `LibrarySeeder`
+
+`GameSeeder` 依遊戲名稱新增或更新資料，同步標籤，並依差異新增或刪除語言、平台。規格與媒體 Seeder 會在交易中刪除受影響遊戲的既有資料，再寫入範例資料。重跑 Seeder 可能改寫資料。
+
+`PlayerSeeder` 新增玩家時，PostgreSQL 會自動建立空購物車與空庫藏。`CartSeeder` 和 `LibrarySeeder` 仍可依範例名單執行。交易示範可使用 [Users.php](database/seed-data/Users.php) 與 [Players.php](database/seed-data/Players.php) 中對應的範例帳號。重跑 `UserSeeder` 會將範例帳號的錢包重設為種子值。
+
+| 現況 | 影響 |
+| --- | --- |
+| `GameSeeder` 未填入 `merchant_id`。 | 全新種入的遊戲可以沒有關聯商家。 |
+| `OrderSeeder` 與 `Orders.php` 已存在，預設 `DatabaseSeeder` 未呼叫 `OrderSeeder`。 | 預設播種不會新增範例訂單。新資料庫在沒有訂單明細時，遊戲的 `sell_num` 為 0。個別重跑 `OrderSeeder` 會新增訂單。 |
+
+資料來源：[Seeder 執行入口](backend/database/seeders/DatabaseSeeder.php)、[種子資料目錄](database/seed-data)。
+
+## 七、專案目錄
 
 ```text
 Database - WorkSpace/
-│
-├── docker-compose.yml          # 全系統容器編排檔 (定義 db, backend, frontend 服務)
-├── architecture.md             # 本檔案：系統架構、領域模型與設計手冊
-├── README.md                   # 快速入門與操作手冊
-├── .env.example                # 全域環境變數範本 (DB 密碼、Port、APP_KEY)
-│
-├── database/                   # 資料庫輔助資源與種子資料
-│   └── seed-data/              # 宿主機種子宣告陣列 (掛載至容器內 /var/www/seed-data)
-│       ├── Categories.php      # 遊戲分類預設資料 (Adventure, Indie 等)
-│       ├── Tags.php            # 遊戲標籤資料 (Metroidvania, Souls-like, Puzzle 等)
-│       ├── Merchants.php       # 發行廠商與工作室資料 (Team Cherry 等)
-│       └── Games.php           # 範例遊戲規格資料 (Hollow Knight 等)
-│
-├── backend/                    # Laravel 13 後端服務專案
-│   ├── Dockerfile              # 多階段 Alpine 建置檔 (Composer + Node + PHP 8.4 CLI)
+├── docker-compose.yml
+├── .env.example
+├── README.md
+├── architecture.md
+├── database/
+│   └── seed-data/             # 範例資料
+├── backend/
+│   ├── Dockerfile
 │   ├── app/
-│   │   ├── Http/Controllers/   # API 控制器 (如 HealthController.php)
-│   │   └── Models/             # 17 支 Eloquent ORM 模型類別
-│   │       ├── User.php        # 帳號基礎模型 (類別特化根節點)
-│   │       ├── Player.php      # 玩家模型
-│   │       ├── Merchant.php    # 發行商公司模型
-│   │       ├── MerchantMember.php # 商戶成員模型
-│   │       ├── Admin.php       # 管理員模型
-│   │       ├── Game.php        # 遊戲主實體模型
-│   │       ├── Category.php    # 遊戲主分類模型
-│   │       ├── Tag.php         # 標籤模型
-│   │       ├── Cart.php        # 購物車模型
-│   │       ├── Order.php       # 訂單模型
-│   │       ├── OrderItem.php   # 訂單項目模型
-│   │       ├── Library.php     # 玩家庫藏模型
-│   │       ├── Requirement.php # 硬體規格配備模型 (含 JSONB)
-│   │       ├── Media.php       # 影音截圖素材模型
-│   │       ├── Review.php      # 評價心得模型
-│   │       ├── Report.php      # 爭議檢舉申訴模型
-│   │       └── OperateRecord.php # 系統操作日誌模型
-│   ├── config/                 # Laravel 設定檔案 (database.php, app.php 等)
+│   │   ├── Http/Controllers/  # 查詢端點與健康檢查
+│   │   ├── Http/Resources/    # 遊戲、商家、玩家、庫藏的 JSON 資料格式
+│   │   └── Models/            # 17 個 Eloquent 模型
 │   ├── database/
-│   │   ├── migrations/         # 29 支資料庫遷移檔 (定義 Table, FK 與 CHECK 約束)
-│   │   └── seeders/            # 資料庫填充程式 (DatabaseSeeder, GameSeeder 等)
-│   └── routes/
-│       └── api.php             # RESTful API 端點註冊
-│
-└── frontend/                   # Vue 3 前端單頁應用 (SPA)
-    ├── Dockerfile              # 前端多階段建置 (Node 22 編譯 ➔ Nginx Alpine 託管)
-    ├── nginx.conf              # Nginx 伺服器配置 (支援 SPA History 路由模式)
-    ├── package.json            # 前端相依套件設定 (Vue 3, Pinia, Vite 6 等)
+│   │   ├── migrations/
+│   │   └── seeders/
+│   └── routes/api.php
+└── frontend/
+    ├── Dockerfile
+    ├── nginx.conf
     └── src/
-        ├── api/
-        │   └── client.js       # 封裝之通用 HTTP API 客戶端
-        ├── views/              # 頁面視圖
-        ├── components/         # 可複用 UI 元件
-        └── App.vue             # 根元件 (內建後端健康狀態自動偵測)
+        ├── api/               # ApiClient.js、GameRepository.js、LibraryRepository.js
+        ├── models/            # Game、Media、Requirement
+        ├── stores/            # Pinia 遊戲狀態
+        ├── router/            # 首頁、列表、詳情、遊戲庫路由
+        ├── views/
+        └── components/
 ```
 
----
+## 八、啟動與檢查
 
-## 八、維運與開發常用指令速查 (DevOps & Cheatsheet)
+既有開發環境更新後，先執行 `docker compose up -d --build`，再執行 `docker compose exec backend php artisan migrate` 對齊購物車與訂單欄位並補建購物車。可用 `docker compose exec backend php artisan migrate:status` 確認遷移狀態。
 
-在 `Database - WorkSpace` 目錄下打開終端機（PowerShell 或 Bash），即可執行以下標準運維操作：
+### 8.1 第一次啟動
 
-| 任務目標 | 執行指令 | 說明 |
-| :--- | :--- | :--- |
-| **1. 複製設定檔** | `cp .env.example .env` | 建立本機環境檔，並於 `DB_PASSWORD=` 填入資料庫密碼 |
-| **2. 產生加密金鑰** | `docker compose run --rm --no-deps backend php artisan key:generate --show` | 產生 `base64:...` 字串並填入 `.env` 的 `APP_KEY=` |
-| **3. 建置並背景啟動** | `docker compose up -d --build` | 自動完成前端 Vite 編譯、後端 PHP 擴展安裝與容器啟動 |
-| **4. 執行資料庫遷移** | `docker compose exec backend php artisan migrate` | 於 PostgreSQL 中依序建立 29 張資料表與約束 |
-| **5. 執行種子資料寫入** | `docker compose exec backend php artisan db:seed` | 將分類、標籤、廠商與範例遊戲同步載入資料庫 |
-| **6. 檢查容器運作狀態** | `docker compose ps` | 查看 `frontend`, `backend`, `db` 的健康狀態與 Port 映射 |
-| **7. 查看即時後端日誌** | `docker compose logs -f backend` | 追蹤 Laravel 請求與錯誤日誌 |
-| **8. 查看即時前端日誌** | `docker compose logs -f frontend` | 檢視 Nginx 存取記錄 |
-| **9. 進入 PostgreSQL CLI** | `docker compose exec db psql -U postgres -d workspace` | 直接開啟 PostgreSQL 終端機進行原生 SQL 測試 |
-| **10. 停止容器保留資料** | `docker compose down` | 停止並卸除容器，保留 `db-data` 資料卷 |
-| **11. 完全重置（清除所有資料）** | `docker compose down -v` | 停止容器並**徹底刪除資料庫資料卷**（重構測試時使用） |
+1. 開啟 Docker Desktop，確認 Linux 引擎運作。在專案根目錄用 PowerShell 切到 `frontend` 並進入工作目錄。
 
----
+   ```powershell
+   git switch frontend
+   Set-Location 'Database - WorkSpace'
+   ```
 
-## 九、總結
+2. 如果工作目錄還沒有 `.env`，執行 `Copy-Item .env.example .env`，再在 `.env` 設定 `DB_PASSWORD`。如果 `APP_KEY` 為空，執行下列指令，將輸出的 `base64:...` 貼到 `APP_KEY=` 後面。
 
-`Database - WorkSpace` 展現了一個標準、嚴謹且現代化的企業級資料庫專案實踐：
-- **概念模型高度正規化**：透過類別表格繼承、弱實體與多對多中介表，徹底避免資料冗餘。
-- **資料庫層級保證一致性**：善用 PostgreSQL 的 CHECK 約束（金額非負、好友防自環、檢舉來源 XOR 互斥），將資料正確性的防線由應用層下沉至關聯庫引擎。
-- **全容器化與高協作性**：透過 Docker Compose 與健康檢查機制，使任何開發者皆能在幾分鐘內開箱即用，具備極高的工程完成度與學術規範性。
+   ```powershell
+   docker compose run --rm --no-deps --build backend php artisan key:generate --show
+   ```
+
+3. 建置及啟動容器，檢查服務與 migration 狀態。
+
+   ```powershell
+   docker compose up -d --build
+   docker compose ps
+   docker compose exec backend php artisan migrate
+   docker compose exec backend php artisan migrate:status
+   ```
+
+4. Migration 全部通過後，才在開發資料庫執行 `docker compose exec backend php artisan db:seed`。此分支的播種限制見[種子資料](#六種子資料)。如需開啟 Laravel 自帶的根頁面，也要留意 `.env.example` 設為資料庫 Session，現有 migrations 未建立 `sessions` 表。
+
+### 8.2 預設連線與日常指令
+
+| 用途 | 網址或指令 |
+| --- | --- |
+| 前端商城 | [http://localhost:5173](http://localhost:5173) |
+| 遊戲庫 | [http://localhost:5173/library](http://localhost:5173/library) |
+| 購物車 | [http://localhost:5173/cart](http://localhost:5173/cart) |
+| 訂單紀錄 | [http://localhost:5173/orders](http://localhost:5173/orders) |
+| 後端健康檢查 | [http://localhost:8000/api/health](http://localhost:8000/api/health) |
+| 查詢遊戲型錄 | [http://localhost:8000/api/games](http://localhost:8000/api/games) |
+| PostgreSQL 工具 | 主機 `localhost`、埠 `5432`、資料庫 `workspace`、使用者 `postgres`，密碼用 `.env` 的 `DB_PASSWORD`。 |
+| 只啟動 PostgreSQL | `docker compose up -d db`。建表仍須執行 Laravel migration。 |
+| 進入 PostgreSQL | `docker compose exec db psql -U postgres -d workspace`（使用範本的帳號與資料庫名稱）。 |
+| 重新啟動服務 | `docker compose up -d`。修改前後端檔案或 `BACKEND_PORT` 後，以 `docker compose up -d --build` 重新建置。 |
+| 查看服務與日誌 | `docker compose ps`、`docker compose logs -f backend`。 |
+| 停止容器並保留資料 | `docker compose down`。附加 `-v` 會刪除資料庫資料卷。 |
+
+### 8.3 登入後無法載入購物車
+
+登入使用帳號與權杖資料表。購物車查詢還需要新版 `cart_game.player_id`，所以舊的 PostgreSQL 資料卷可能登入成功，但無法載入購物車。在 `Database - WorkSpace` 依序執行以下指令。
+
+```powershell
+docker compose up -d --build
+docker compose exec backend php artisan migrate
+docker compose exec backend php artisan migrate:status
+```
+
+確認 `2026_11_14_034848_align_cart_and_order_with_schema` 顯示 `Ran`，再回購物車按「重新載入」。這支 migration 會保留現有購物車品項和訂單，並為缺少購物車的玩家補建一筆。若狀態已是 `Ran` 但仍載入失敗，請確認後端容器使用的資料庫，並查閱 `docker compose logs --tail=80 backend`。
+
+環境變數與基本操作另見 [WorkSpace README](README.md)。
