@@ -18,9 +18,6 @@ class Game extends Model
         'price',
         'age_rate',
         'last_update',
-        'developer_id',
-        'publisher_id',
-        'seller_id',
     ];
 
     protected $casts = [

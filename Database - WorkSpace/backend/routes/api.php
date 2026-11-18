@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\MerchantLaunchController;
 use App\Http\Controllers\Api\RegisterController;
 use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\CartController;
@@ -42,7 +43,10 @@ Route::get('/players/{id}/library/games', [LibraryController::class, 'games'])
 Route::post('/register', [RegisterController::class, 'store'])
     ->middleware('throttle:5,1');
 
-Route::post('/shop/session', [ShopSessionController::class, 'store'])
+Route::post('/shop/session', [ShopSessionController::class, 'storePlayer'])
+    ->middleware('throttle:10,1');
+
+Route::post('merchant/session', [ShopSessionController::class, 'storeMerchant'])
     ->middleware('throttle:10,1');
 
 Route::middleware(['auth:sanctum', CheckAbilities::class.':shop'])->group(function () {
@@ -62,6 +66,11 @@ Route::middleware(['auth:sanctum', CheckAbilities::class.':shop'])->group(functi
         ->whereNumber('review');
     Route::delete('/reviews/{review}', [ReviewController::class, 'destroy'])
         ->whereNumber('review');
+});
+
+Route::middleware(['auth:sanctum', CheckAbilities::class.':merchant',])->group(function (){
+    Route::delete('/merchant/session', [ShopSessionController::class, 'destroy']);
+    Route::post('/merchant/games', [MerchantLaunchController::class, 'store']);
 });
 
 Route::get('games/{game}/reviews', [ReviewController::class, 'index'])
