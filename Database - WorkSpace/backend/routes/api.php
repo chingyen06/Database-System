@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\RegisterController;
 use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\CartController;
 use App\Http\Controllers\Api\CategoryController;
@@ -38,7 +39,11 @@ Route::get('/players/{id}/library', [LibraryController::class, 'show'])
 Route::get('/players/{id}/library/games', [LibraryController::class, 'games'])
     ->whereNumber('id');
 
-Route::post('/shop/session', [ShopSessionController::class, 'store'])->middleware('throttle:10,1');
+Route::post('/register', [RegisterController::class, 'store'])
+    ->middleware('throttle:5,1');
+
+Route::post('/shop/session', [ShopSessionController::class, 'store'])
+    ->middleware('throttle:10,1');
 
 Route::middleware(['auth:sanctum', CheckAbilities::class.':shop'])->group(function () {
     Route::delete('/shop/session', [ShopSessionController::class, 'destroy']);
