@@ -22,6 +22,18 @@ return new class extends Migration
             $table->string('name');
             $table->string('level', 50);
 
+            $table->boolean('is_active')->default(true);
+
+            $table->text('two_factor_secret')->nullable();
+
+            $table->timestamp('two_factor_confirmed_at')->nullable();
+
+            $table->json('recover_codes')->nullable();
+
+            $table->bigInteger('last_totp_step')->nullable();
+
+            $table->timestamp('last_login_at')->nullable();
+
             $table->timestamps();
         });
     }

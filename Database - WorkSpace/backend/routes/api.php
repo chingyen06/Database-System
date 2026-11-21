@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AdminMFAController;
 use App\Http\Controllers\Api\MerchantLaunchController;
 use App\Http\Controllers\Api\RegisterController;
 use App\Http\Controllers\Api\ReviewController;
@@ -49,6 +50,9 @@ Route::post('/shop/session', [ShopSessionController::class, 'storePlayer'])
 Route::post('merchant/session', [ShopSessionController::class, 'storeMerchant'])
     ->middleware('throttle:10,1');
 
+Route::post('/admin/mfa/session', [AdminMfaController::class, 'session'])
+    ->middleware('throttle:5,1');
+
 Route::middleware(['auth:sanctum', CheckAbilities::class.':shop'])->group(function () {
     Route::delete('/shop/session', [ShopSessionController::class, 'destroy']);
     Route::get('/cart', [CartController::class, 'show']);
@@ -71,6 +75,12 @@ Route::middleware(['auth:sanctum', CheckAbilities::class.':shop'])->group(functi
 Route::middleware(['auth:sanctum', CheckAbilities::class.':merchant',])->group(function (){
     Route::delete('/merchant/session', [ShopSessionController::class, 'destroy']);
     Route::post('/merchant/games', [MerchantLaunchController::class, 'store']);
+});
+
+Route::middleware(['auth:sanctum', CheckAbilities::class.':admin:mfa-setup', 'throttle:5,1',])->group(function () {
+    Route::post('/admin/mfa/setup', [AdminMFAController::class, 'setup']);
+
+    Route::post('/admin/mfa/confirm', [AdminMFAController::class, 'confirm']);
 });
 
 Route::get('games/{game}/reviews', [ReviewController::class, 'index'])
