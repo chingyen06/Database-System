@@ -35,7 +35,7 @@ class GameController extends Controller
             'search' => 'sometimes|string|max:255',
             'category_id' => 'sometimes|integer|min:1',
             'tag_id' => 'sometimes|integer|min:1',
-            'sort' => 'sometimes|in:latest, oldest, price_asc, price_desc, popular',
+            'sort' => 'sometimes|in:latest,oldest,price_asc,price_desc,popular',
             'merchant_id' => 'sometimes|integer|min:1|exists:merchants,id',
         ]);
 
