@@ -9,18 +9,44 @@ export class GameRepository {
     this.client = client
   }
 
-  async getAll({ search = '', categoryId = '', tagId = '', sort = '' } = {}) {
-    const params = new URLSearchParams()
+  async getPage({
+    search = '',
+    categoryId = '',
+    tagId = '',
+    sort = '',
+    maxPrice = '',
+    excludeFree = false,
+    language = '',
+    platform = '',
+    merchantId = '',
+    page = 1,
+    perPage = 20,
+  } = {}) {
+    const params = new URLSearchParams({ page: String(page), per_page: String(perPage) })
 
     if (search.trim()) params.append('search', search.trim())
     if (categoryId) params.append('category_id', categoryId)
     if (tagId) params.append('tag_id', tagId)
     if (sort) params.append('sort', sort)
+    if (maxPrice !== '') {
+      params.append('min_price', '0')
+      params.append('max_price', maxPrice)
+    }
+    if (excludeFree) params.append('exclude_free', 'true')
+    if (language) params.append('language', language)
+    if (platform) params.append('platform', platform)
+    if (merchantId) params.append('merchant_id', merchantId)
 
-    const query = params.toString()
-    const response = await this.client.get(`/api/games${query ? `?${query}` : ''}`)
+    const response = await this.client.get(`/api/games?${params}`)
 
-    return response.data.map((data) => Game.fromApi(data))
+    return {
+      games: response.data.map((data) => Game.fromApi(data)),
+      meta: response.meta,
+    }
+  }
+
+  async getAll(filters = {}) {
+    return (await this.getPage({ ...filters, perPage: 100 })).games
   }
 
   async getById(id) {

@@ -122,7 +122,14 @@ async function addToCart() {
 
           <dl class="details">
             <dt>發行日期：</dt><dd>{{ store.current.publishDateText }}</dd>
-            <dt>商家：</dt><dd>{{ store.current.merchantName || '尚未提供' }}</dd>
+            <dt>商家：</dt><dd>
+              <RouterLink
+                v-if="store.current.merchant"
+                :to="{ name: 'merchant', params: { id: store.current.merchant.id } }"
+                >{{ store.current.merchantName }}</RouterLink
+              >
+              <template v-else>尚未提供</template>
+            </dd>
           </dl>
 
           <div v-if="store.current.tagNames.length" class="tags">

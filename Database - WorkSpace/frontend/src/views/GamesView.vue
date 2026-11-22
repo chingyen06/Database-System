@@ -1,9 +1,11 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useGameStore } from '../stores/gameStore'
 import GameRow from '../components/game/GameRow.vue'
 import StatusMessage from '../components/common/StatusMessage.vue'
+import { MerchantRepository } from '../api/MerchantRepository'
+import { LANGUAGE_LABELS, PLATFORM_LABELS } from '../models/Game'
 
 const SORT_OPTIONS = [
   ['latest', '發行日期（新到舊）'],
@@ -13,9 +15,9 @@ const SORT_OPTIONS = [
   ['price_desc', '最高價格'],
 ]
 
-const UNSUPPORTED_SORTS = ['名稱']
-
-const UNSUPPORTED_FILTERS = []
+const PRICE_STEPS = [0, 100, 300, 500, 1000, 2000]
+const PLATFORMS = ['windows', 'macOS', 'linux']
+const merchants = ref([])
 
 const store = useGameStore()
 const route = useRoute()
@@ -28,7 +30,33 @@ const filters = computed(() => ({
   categoryId: route.query.category_id ?? '',
   tagId: route.query.tag_id ?? '',
   sort: route.query.sort ?? 'latest',
+  maxPrice: route.query.max_price ?? '',
+  excludeFree: route.query.exclude_free === 'true',
+  language: route.query.language ?? '',
+  platform: route.query.platform ?? '',
+  merchantId: route.query.merchant_id ?? '',
+  page: Number(route.query.page) > 0 ? Number(route.query.page) : 1,
 }))
+
+const priceStep = computed(() => {
+  const index = PRICE_STEPS.indexOf(Number(filters.value.maxPrice))
+  return filters.value.maxPrice === '' || index < 0 ? PRICE_STEPS.length : index
+})
+const priceText = computed(() =>
+  filters.value.maxPrice === '' ? '任何價格' : `NT$ ${filters.value.maxPrice} 以下`,
+)
+
+function setPrice(step) {
+  update({ max_price: step >= PRICE_STEPS.length ? undefined : String(PRICE_STEPS[step]) })
+}
+
+onMounted(async () => {
+  try {
+    merchants.value = await new MerchantRepository().getAll()
+  } catch {
+    merchants.value = []
+  }
+})
 
 const activeChips = computed(() => {
   const chips = []
@@ -37,6 +65,18 @@ const activeChips = computed(() => {
   if (category) chips.push({ key: 'category_id', label: category.name })
   const tag = store.tags.find((t) => String(t.id) === String(filters.value.tagId))
   if (tag) chips.push({ key: 'tag_id', label: tag.name })
+  if (filters.value.language)
+    chips.push({
+      key: 'language',
+      label: LANGUAGE_LABELS[filters.value.language] ?? filters.value.language,
+    })
+  if (filters.value.platform)
+    chips.push({
+      key: 'platform',
+      label: PLATFORM_LABELS[filters.value.platform] ?? filters.value.platform,
+    })
+  const merchant = merchants.value.find((m) => String(m.id) === String(filters.value.merchantId))
+  if (merchant) chips.push({ key: 'merchant_id', label: merchant.name })
   return chips
 })
 
@@ -52,7 +92,13 @@ watch(
 if (!store.catalog.length) store.fetchCatalog()
 
 function update(changes) {
-  router.push({ name: 'games', query: { ...route.query, ...changes } })
+  const query = { ...route.query, ...changes }
+  if (!('page' in changes)) delete query.page
+  router.push({ name: 'games', query })
+}
+
+function goToPage(page) {
+  update({ page: page > 1 ? String(page) : undefined })
 }
 
 function toggle(key, id) {
@@ -86,17 +132,14 @@ function toggle(key, id) {
               <option v-for="[value, label] in SORT_OPTIONS" :key="value" :value="value">
                 {{ label }}
               </option>
-              <option v-for="label in UNSUPPORTED_SORTS" :key="label" disabled>
-                {{ label }} (need backend)
-              </option>
             </select>
           </label>
         </div>
 
         <div class="count">
           <template v-if="!store.loading && !store.error">
-            {{ store.games.length }} 項相符的搜尋結果。目前顯示第 {{ store.games.length ? 1 : 0 }} -
-            {{ store.games.length }} 筆結果，共 {{ store.games.length }} 筆
+            {{ store.meta?.total ?? 0 }} 項相符的搜尋結果。目前顯示第 {{ store.meta?.from ?? 0 }} -
+            {{ store.meta?.to ?? 0 }} 筆結果，共 {{ store.meta?.total ?? 0 }} 筆
           </template>
         </div>
 
@@ -109,26 +152,67 @@ function toggle(key, id) {
 
         <template v-if="!store.loading && !store.error">
           <GameRow v-for="game in store.games" :key="game.id" :game="game" />
+          <nav v-if="store.meta && store.meta.last_page > 1" class="pager" aria-label="分頁">
+            <button :disabled="filters.page <= 1" @click="goToPage(filters.page - 1)">上一頁</button>
+            <span>第 {{ filters.page }} / {{ store.meta.last_page }} 頁</span>
+            <button :disabled="filters.page >= store.meta.last_page" @click="goToPage(filters.page + 1)">
+              下一頁
+            </button>
+          </nav>
         </template>
       </section>
 
       <aside class="filters">
         <div class="filter">
-          <div class="filter-title">依價格縮小範圍 (need backend)</div>
-          <div class="slider"><input type="range" disabled aria-label="價格範圍" /><span>任何價格</span></div>
-          <label class="check off"><input type="checkbox" disabled /><span class="box" />隱藏免費遊玩項目 (need backend)</label>
+          <div class="filter-title">依價格縮小範圍</div>
+          <div class="slider">
+            <input
+              type="range"
+              min="0"
+              :max="PRICE_STEPS.length"
+              step="1"
+              :value="priceStep"
+              aria-label="價格範圍"
+              @change="setPrice(Number($event.target.value))"
+            />
+            <span>{{ priceText }}</span>
+          </div>
+          <label class="check">
+            <input
+              type="checkbox"
+              :checked="filters.excludeFree"
+              @change="update({ exclude_free: filters.excludeFree ? undefined : 'true' })"
+            />
+            <span class="box" />隱藏免費遊玩項目
+          </label>
         </div>
 
         <div class="filter">
-          <div class="filter-title off">依語言縮小範圍 (need backend)</div>
+          <div class="filter-title">依語言縮小範圍</div>
+          <label v-for="(label, value) in LANGUAGE_LABELS" :key="value" class="check">
+            <input type="checkbox" :checked="filters.language === value" @change="toggle('language', value)" />
+            <span class="box" />{{ label }}
+          </label>
         </div>
 
         <div class="filter">
-          <div class="filter-title off">依作業系統縮小範圍 (need backend)</div>
+          <div class="filter-title">依作業系統縮小範圍</div>
+          <label v-for="value in PLATFORMS" :key="value" class="check">
+            <input type="checkbox" :checked="filters.platform === value" @change="toggle('platform', value)" />
+            <span class="box" />{{ PLATFORM_LABELS[value] }}
+          </label>
         </div>
 
-        <div class="filter">
-          <div class="filter-title off">依商家縮小範圍 (need backend)</div>
+        <div v-if="merchants.length" class="filter">
+          <div class="filter-title">依商家縮小範圍</div>
+          <label v-for="merchant in merchants" :key="merchant.id" class="check">
+            <input
+              type="checkbox"
+              :checked="String(filters.merchantId) === String(merchant.id)"
+              @change="toggle('merchant_id', merchant.id)"
+            />
+            <span class="box" />{{ merchant.name }}
+          </label>
         </div>
 
         <div class="filter">
@@ -157,9 +241,6 @@ function toggle(key, id) {
           </label>
         </div>
 
-        <div v-for="title in UNSUPPORTED_FILTERS" :key="title" class="filter">
-          <div class="filter-title off">{{ title }} (need backend)</div>
-        </div>
       </aside>
     </div>
   </div>
@@ -310,6 +391,28 @@ function toggle(key, id) {
 .check input:checked + .box {
   background: #67c1f5;
   box-shadow: inset 0 0 0 3px #0e1923;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.pager button {
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 2px;
+  background: #2a475e;
+  color: #fff;
+  cursor: pointer;
+}
+
+.pager button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 @media (max-width: 900px) {
