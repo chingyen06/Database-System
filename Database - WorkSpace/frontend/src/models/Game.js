@@ -1,7 +1,7 @@
 import { Requirement } from './Requirement'
 import { Media } from './Media'
 
-const LANGUAGE_LABELS = {
+export const LANGUAGE_LABELS = {
   English: '英文',
   French: '法文',
   German: '德文',
@@ -17,7 +17,7 @@ const LANGUAGE_LABELS = {
   Portuguese_Portugal: '葡萄牙文 - 葡萄牙',
 }
 
-const PLATFORM_LABELS = {
+export const PLATFORM_LABELS = {
   windows: 'Windows',
   macOS: 'macOS',
   linux: 'Linux',

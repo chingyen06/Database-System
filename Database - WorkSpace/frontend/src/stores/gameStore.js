@@ -8,6 +8,7 @@ const uniqueById = (items) => [...new Map(items.map((item) => [item.id, item])).
 export const useGameStore = defineStore('games', {
   state: () => ({
     games: [],
+    meta: null,
     catalog: [],
     current: null,
     loading: false,
@@ -53,7 +54,9 @@ export const useGameStore = defineStore('games', {
 
     fetchGames(filters = {}) {
       return this.run(async () => {
-        this.games = await repository.getAll(filters)
+        const result = await repository.getPage(filters)
+        this.games = result.games
+        this.meta = result.meta
       }, '取得遊戲列表失敗')
     },
 
