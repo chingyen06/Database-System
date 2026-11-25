@@ -43,5 +43,12 @@ async function submit() {
     <button class="shop-button" type="submit" :disabled="loading">
       {{ loading ? '登入中…' : '登入' }}
     </button>
+    <RouterLink class="register-link" :to="{ name: 'register' }">註冊玩家帳號</RouterLink>
   </form>
 </template>
+
+<style scoped>
+.register-link {
+  margin-left: 12px;
+}
+</style>

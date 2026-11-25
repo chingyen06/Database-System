@@ -16,6 +16,14 @@ export class ShopRepository {
     this.client = client
   }
 
+  register(details) {
+    return this.client.request('/api/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(details),
+    })
+  }
+
   async signIn(credentials) {
     const response = await this.client.request('/api/shop/session', {
       method: 'POST',

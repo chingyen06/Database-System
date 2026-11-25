@@ -13,12 +13,11 @@ use Illuminate\Validation\ValidationException;
 
 class RegisterController extends Controller
 {
-    public function store (Request $request): JsonResponse
+    public function store(Request $request): JsonResponse
     {
-        foreach(['name', 'email'] as $field)
-        {
-            if(is_string($request->input($field))){
-                $request->merge([$field => trim($request->input($field)),]);
+        foreach (['name', 'email'] as $field) {
+            if (is_string($request->input($field))) {
+                $request->merge([$field => trim($request->input($field))]);
             }
         }
 
@@ -28,7 +27,7 @@ class RegisterController extends Controller
                 'string',
                 'email',
                 'max:255',
-                'unique:users, email',
+                'unique:users,email',
             ],
             'name' => [
                 'required',
@@ -41,9 +40,9 @@ class RegisterController extends Controller
                 'string',
                 'min:8',
                 'max:72',
-                'comfiirmed',
-                function(string $attribute, mixed $value, Closure $fail): void{
-                    if(strlen($value) > 72){
+                'confirmed',
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    if (strlen($value) > 72) {
                         $fail('密碼不得超過 72 bytes');
                     }
                 },
@@ -63,11 +62,11 @@ class RegisterController extends Controller
             'password.min' => '密碼至少需要 8 字',
             'password.max' => '密碼不得超過 72 字',
             'password.confirmed' => '兩次輸入密碼不一致',
-            'password_confirmed.required' => '請再次輸入密碼',
+            'password_confirmation.required' => '請再次輸入密碼',
         ]);
 
-        try{
-            $user = DB::transaction(function() use ($validated): User{
+        try {
+            $user = DB::transaction(function () use ($validated): User {
                 $user = User::create([
                     'email' => $validated['email'],
                     'password' => $validated['password'],
@@ -85,15 +84,16 @@ class RegisterController extends Controller
 
                 return $user;
             });
-        }catch(UniqueConstraintViolationException $exception){
-            if(User::where('email', $validated['email'])->exists()){
-                throw ValidationException::withMessage([
+        } catch (UniqueConstraintViolationException $exception) {
+            if (User::where('email', $validated['email'])->exists()) {
+                throw ValidationException::withMessages([
                     'email' => ['此電子郵件已被註冊'],
                 ]);
             }
 
             throw $exception;
         }
+
         return response()->json([
             'message' => '註冊成功',
             'data' => [
