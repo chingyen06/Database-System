@@ -74,7 +74,9 @@ Route::middleware(['auth:sanctum', CheckAbilities::class.':shop'])->group(functi
 
 Route::middleware(['auth:sanctum', CheckAbilities::class.':merchant',])->group(function (){
     Route::delete('/merchant/session', [ShopSessionController::class, 'destroy']);
+    Route::get('/merchant/games', [MerchantLaunchController::class, 'index']);
     Route::post('/merchant/games', [MerchantLaunchController::class, 'store']);
+    Route::patch('/merchant/games/{id}', [MerchantLaunchController::class, 'update'])->whereNumber('id');
 });
 
 Route::middleware(['auth:sanctum', CheckAbilities::class.':admin:mfa-setup', 'throttle:5,1',])->group(function () {

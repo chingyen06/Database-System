@@ -28,6 +28,12 @@ export const PLATFORM_LABELS = {
   xbox_series: 'Xbox Series X|S',
 }
 
+export const STORE_STATUS_LABELS = {
+  listed: '已上架',
+  upcoming: '未發行',
+  unlisted: '已下架',
+}
+
 const PLATFORM_ORDER = ['Windows', 'macOS', 'Linux', '其他']
 
 const readable = (value) => String(value).replace(/_/g, ' ')
@@ -41,6 +47,7 @@ export class Game {
     this.name = data.name
     this.description = data.description ?? ''
     this.publishAt = data.publish_at ?? null
+    this.storeStatus = data.store_status ?? 'listed'
     this.sellNum = Number(data.sell_num ?? 0)
     this.version = data.version ?? ''
     this.price = Number(data.price ?? 0)
@@ -61,6 +68,10 @@ export class Game {
 
   get headerImage() {
     return this.media.find((m) => !m.isVideo)?.url ?? ''
+  }
+
+  get isPurchasable() {
+    return this.storeStatus === 'listed'
   }
 
   get gallery() {

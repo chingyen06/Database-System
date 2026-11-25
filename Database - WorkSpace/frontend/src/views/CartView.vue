@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ShopRepository } from '../api/ShopRepository'
+import { STORE_STATUS_LABELS } from '../models/Game'
 import { shopErrorMessage, useShopStore } from '../stores/shopStore'
 import StatusMessage from '../components/common/StatusMessage.vue'
 import GameCover from '../components/game/GameCover.vue'
@@ -14,6 +15,7 @@ const shop = useShopStore()
 const route = useRoute()
 const router = useRouter()
 const cart = ref(null)
+const unavailableGames = computed(() => cart.value?.games.some(({ game }) => !game.isPurchasable))
 const loading = ref(false)
 const busy = ref(false)
 const error = ref('')
@@ -148,6 +150,9 @@ async function checkout() {
               <span>{{ game.name }}</span>
             </RouterLink>
             <div class="shop-actions">
+              <span v-if="!game.isPurchasable" class="shop-error">
+                {{ STORE_STATUS_LABELS[game.storeStatus] }}
+              </span>
               <span>{{ money.format(price) }}</span>
               <button
                 class="shop-button"
@@ -168,13 +173,14 @@ async function checkout() {
           <dt>合計</dt>
           <dd>{{ money.format(cart.total) }}</dd>
         </dl>
+        <p v-if="unavailableGames" class="shop-error">請先移除目前無法購買的遊戲，再結帳。</p>
         <div class="shop-actions">
           <RouterLink :to="{ name: 'games' }">瀏覽遊戲</RouterLink>
           <button
             v-if="cart.games.length"
             class="shop-button"
             type="button"
-            :disabled="busy"
+            :disabled="busy || unavailableGames"
             @click="checkout"
           >
             使用錢包結帳

@@ -53,6 +53,7 @@ class GameController extends Controller
         };
 
         $games = Game::query()
+            ->inStore()
             ->select([
                 'id',
                 'category_id',
@@ -60,6 +61,7 @@ class GameController extends Controller
                 'name',
                 'description',
                 'publish_at',
+                'is_listed',
                 'version',
                 'price',
                 'age_rate',
@@ -164,12 +166,14 @@ class GameController extends Controller
     public function featured(): AnonymousResourceCollection
     {
         $games = Game::query()
+            ->inStore()
             ->select([
                 'id',
                 'category_id',
                 'name',
                 'description',
                 'publish_at',
+                'is_listed',
                 'version',
                 'price',
                 'age_rate',

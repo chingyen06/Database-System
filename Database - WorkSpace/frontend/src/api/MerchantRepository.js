@@ -24,4 +24,28 @@ export class MerchantRepository {
     const response = await this.client.get(`/api/merchants/${id}`, { signal })
     return response.data
   }
+
+  request(path, token, { method = 'GET', body } = {}) {
+    const headers = token ? { Authorization: `Bearer ${token}` } : {}
+    if (body) headers['Content-Type'] = 'application/json'
+    return this.client.request(path, { method, headers, body: JSON.stringify(body) })
+  }
+
+  signIn(credentials) {
+    return this.request('/api/merchant/session', null, { method: 'POST', body: credentials })
+  }
+
+  signOut(token) {
+    return this.request('/api/merchant/session', token, { method: 'DELETE' })
+  }
+
+  getManagedGames(token, page) {
+    return this.request(`/api/merchant/games?page=${page}`, token)
+  }
+
+  saveGame(token, id, details) {
+    return id == null
+      ? this.request('/api/merchant/games', token, { method: 'POST', body: details })
+      : this.request(`/api/merchant/games/${id}`, token, { method: 'PATCH', body: details })
+  }
 }

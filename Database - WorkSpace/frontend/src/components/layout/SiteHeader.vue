@@ -48,6 +48,7 @@ onMounted(() => store.fetchCatalog())
       </nav>
 
       <div class="account">
+        <RouterLink :to="{ name: 'merchant-manage' }">賣家管理</RouterLink>
         <RouterLink :to="{ name: 'orders' }">訂單紀錄</RouterLink>
         <RouterLink v-if="!shop.token" :to="{ name: 'register' }">註冊</RouterLink>
         <button v-if="shop.token" class="plain" type="button" @click="signOut">登出</button>

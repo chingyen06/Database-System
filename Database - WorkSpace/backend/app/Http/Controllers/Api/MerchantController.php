@@ -20,7 +20,7 @@ class MerchantController extends Controller
         $perPage = $validated['per_page'] ?? 10;
 
         $merchants = Merchant::query()
-            ->withCount('games')
+            ->withCount(['games' => fn ($query) => $query->inStore()])
             ->when(
                 isset($validated['search']),
                 function ($query) use ($validated) {
@@ -37,7 +37,7 @@ class MerchantController extends Controller
     public function show(int $id): MerchantResource
     {
         $merchant = Merchant::query()
-            ->withCount('games')
+            ->withCount(['games' => fn ($query) => $query->inStore()])
             ->findOrFail($id);
 
         return new MerchantResource($merchant);

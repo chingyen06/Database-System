@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -18,13 +19,33 @@ class Game extends Model
         'price',
         'age_rate',
         'last_update',
+        'is_listed',
+    ];
+
+    protected $attributes = [
+        'is_listed' => true,
     ];
 
     protected $casts = [
         'publish_at' => 'datetime',
         'last_update' => 'datetime',
         'price' => 'decimal:2',
+        'is_listed' => 'boolean',
     ];
+
+    public function scopeInStore(Builder $query): Builder
+    {
+        return $query->where('games.is_listed', true)->where('games.publish_at', '<=', now());
+    }
+
+    public function storeStatus(): string
+    {
+        if (! $this->is_listed) {
+            return 'unlisted';
+        }
+
+        return $this->publish_at->isFuture() ? 'upcoming' : 'listed';
+    }
 
     public function category(): BelongsTo
     {

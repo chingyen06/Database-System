@@ -47,7 +47,8 @@ class CartController extends Controller
 
         return DB::transaction(function () use ($request, $playerId, $gameId) {
             $cart = Cart::query()->lockForUpdate()->findOrFail($playerId);
-            Game::query()->sharedLock()->findOrFail($gameId);
+            $game = Game::query()->sharedLock()->findOrFail($gameId);
+            abort_unless($game->storeStatus() === 'listed', 409, '這款遊戲目前無法購買。');
 
             abort_if(
                 DB::table('library_game')->where('player_id', $playerId)->where('game_id', $gameId)->exists(),
@@ -86,6 +87,11 @@ class CartController extends Controller
             $user = User::query()->lockForUpdate()->findOrFail($request->user()->id);
             $cart = Cart::query()->lockForUpdate()->findOrFail($user->id);
             $games = $cart->games()->orderBy('games.id')->sharedLock()->get();
+            abort_if(
+                $games->contains(fn (Game $game) => $game->storeStatus() !== 'listed'),
+                409,
+                '購物車包含目前無法購買的遊戲，請移除後再結帳。'
+            );
             $gameIds = $games->modelKeys();
             abort_if(
                 $games->pluck('price', 'id')->all() !== $expectedPrices,

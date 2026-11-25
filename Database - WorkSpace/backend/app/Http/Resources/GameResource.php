@@ -17,6 +17,8 @@ class GameResource extends JsonResource
             'name' => $this->name,
             'description' => $this->description,
             'publish_at' => $this->publish_at,
+            'is_listed' => $this->is_listed,
+            'store_status' => $this->storeStatus(),
             'sell_num' => (int) $this->order_items_count,
             'version' => $this->version,
             'price' => $this->price,

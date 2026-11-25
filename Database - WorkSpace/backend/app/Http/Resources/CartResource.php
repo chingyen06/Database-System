@@ -25,6 +25,7 @@ class CartResource extends JsonResource
                 'id' => $game->id,
                 'name' => $game->name,
                 'price' => $game->price,
+                'store_status' => $game->storeStatus(),
                 'media' => $game->media,
             ]),
         ];

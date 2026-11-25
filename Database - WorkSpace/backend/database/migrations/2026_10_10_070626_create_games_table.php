@@ -30,6 +30,7 @@ return new class extends Migration
             $table->string('name');
             $table->text('description')->nullable();
             $table->timestamp('publish_at');
+            $table->boolean('is_listed')->default(true);
             $table->string('version', 50);
             $table->decimal('price', 12, 2);
             $table->string('age_rate', 20);

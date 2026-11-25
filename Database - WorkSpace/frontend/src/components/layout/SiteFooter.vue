@@ -7,6 +7,7 @@ import logo from '../../assets/forge-logo.png'
     <div class="inner">
       <img :src="logo" alt="FORGE" class="logo" />
       <p class="legal">Forge · Database System 課程專案</p>
+      <RouterLink :to="{ name: 'merchant-manage' }">賣家管理</RouterLink>
     </div>
   </footer>
 </template>

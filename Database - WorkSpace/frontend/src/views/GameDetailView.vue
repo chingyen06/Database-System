@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { LibraryRepository } from '../api/LibraryRepository'
+import { STORE_STATUS_LABELS } from '../models/Game'
 import { ShopRepository } from '../api/ShopRepository'
 import { useGameStore } from '../stores/gameStore'
 import { shopErrorMessage, useShopStore } from '../stores/shopStore'
@@ -148,6 +149,9 @@ async function addToCart() {
           <RouterLink v-if="owned" class="buy-btn owned" :to="{ name: 'library' }">
             已在遊戲庫中
           </RouterLink>
+          <span v-else-if="!store.current.isPurchasable">
+            {{ STORE_STATUS_LABELS[store.current.storeStatus] }}
+          </span>
           <button v-else class="buy-btn" type="button" :disabled="addingToCart" @click="addToCart">
             {{ addingToCart ? '加入中…' : '加入購物車' }}
           </button>

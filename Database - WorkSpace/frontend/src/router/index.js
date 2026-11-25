@@ -27,6 +27,11 @@ const router = createRouter({
       props: true,
     },
     {
+      path: '/merchant/manage',
+      name: 'merchant-manage',
+      component: () => import('../views/MerchantManageView.vue'),
+    },
+    {
       path: '/library',
       name: 'library',
       component: () => import('../views/LibraryView.vue'),
