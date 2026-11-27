@@ -4,19 +4,28 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Report extends Model
 {
+    public const PENDING = 'pending';
+
+    public const IN_PROGRESS = 'in_progress';
+
+    public const RESOLVED = 'resolved';
+
     protected $fillable = [
         'player_id',
         'merchant_member_id',
+        'reporter_role',
         'datetime',
         'status',
         'result',
         'content',
     ];
 
-    protected $cast = [
+    protected $casts = [
         'datetime' => 'datetime',
     ];
 
@@ -36,8 +45,7 @@ class Report extends Model
 
     public function getReporterAttribute()
     {
-        return match ($this->reporter_role)
-        {
+        return match ($this->reporter_role) {
             'player' => $this->player,
             'merchant_member' => $this->merchantMember,
             default => null,
@@ -54,5 +62,10 @@ class Report extends Model
             'id',
             'user_id'
         );
+    }
+
+    public function activity(): HasMany
+    {
+        return $this->hasMany(OperateRecord::class)->orderBy('id');
     }
 }

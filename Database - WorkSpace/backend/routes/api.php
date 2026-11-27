@@ -1,21 +1,25 @@
 <?php
 
-use App\Http\Controllers\Api\AdminMFAController;
-use App\Http\Controllers\Api\MerchantLaunchController;
-use App\Http\Controllers\Api\RegisterController;
-use App\Http\Controllers\Api\ReviewController;
+use App\Http\Controllers\Api\AdminAccountsController;
 use App\Http\Controllers\Api\CartController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\GameController;
 use App\Http\Controllers\Api\LibraryController;
 use App\Http\Controllers\Api\MerchantController;
+use App\Http\Controllers\Api\MerchantLaunchController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\PlayerController;
+use App\Http\Controllers\Api\RegisterController;
+use App\Http\Controllers\Api\ReportController;
+use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\ShopSessionController;
 use App\Http\Controllers\Api\TagController;
 use App\Http\Controllers\HealthController;
+use App\Http\Middleware\EnsureAdminSession;
+use App\Models\Admin;
 use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Http\Middleware\CheckAbilities;
+use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 
 Route::get('/health', [HealthController::class, 'check']);
 
@@ -50,8 +54,8 @@ Route::post('/shop/session', [ShopSessionController::class, 'storePlayer'])
 Route::post('merchant/session', [ShopSessionController::class, 'storeMerchant'])
     ->middleware('throttle:10,1');
 
-Route::post('/admin/mfa/session', [AdminMfaController::class, 'session'])
-    ->middleware('throttle:5,1');
+Route::post('/admin/session', [ShopSessionController::class, 'storeAdmin'])
+    ->middleware('throttle:5,1,admin-login');
 
 Route::middleware(['auth:sanctum', CheckAbilities::class.':shop'])->group(function () {
     Route::delete('/shop/session', [ShopSessionController::class, 'destroy']);
@@ -72,17 +76,28 @@ Route::middleware(['auth:sanctum', CheckAbilities::class.':shop'])->group(functi
         ->whereNumber('review');
 });
 
-Route::middleware(['auth:sanctum', CheckAbilities::class.':merchant',])->group(function (){
+Route::middleware(['auth:sanctum', CheckAbilities::class.':merchant'])->group(function () {
     Route::delete('/merchant/session', [ShopSessionController::class, 'destroy']);
     Route::get('/merchant/games', [MerchantLaunchController::class, 'index']);
     Route::post('/merchant/games', [MerchantLaunchController::class, 'store']);
     Route::patch('/merchant/games/{id}', [MerchantLaunchController::class, 'update'])->whereNumber('id');
 });
 
-Route::middleware(['auth:sanctum', CheckAbilities::class.':admin:mfa-setup', 'throttle:5,1',])->group(function () {
-    Route::post('/admin/mfa/setup', [AdminMFAController::class, 'setup']);
+Route::middleware(['auth:sanctum', CheckForAnyAbility::class.':shop,merchant'])->group(function () {
+    Route::get('/support/reports', [ReportController::class, 'index']);
+    Route::post('/support/reports', [ReportController::class, 'store']);
+});
 
-    Route::post('/admin/mfa/confirm', [AdminMFAController::class, 'confirm']);
+Route::middleware(['auth:sanctum', EnsureAdminSession::class])->group(function () {
+    Route::delete('/admin/session', [ShopSessionController::class, 'destroy']);
+    Route::get('/admin/reports', [ReportController::class, 'adminIndex']);
+    Route::get('/admin/reports/{id}', [ReportController::class, 'adminShow'])->whereNumber('id');
+    Route::patch('/admin/reports/{id}', [ReportController::class, 'adminUpdate'])->whereNumber('id');
+});
+
+Route::middleware(['auth:sanctum', EnsureAdminSession::class.':'.Admin::SUPER_ADMIN])->group(function () {
+    Route::get('/admin/accounts', [AdminAccountsController::class, 'index']);
+    Route::patch('/admin/accounts/{id}', [AdminAccountsController::class, 'update'])->whereNumber('id');
 });
 
 Route::get('games/{game}/reviews', [ReviewController::class, 'index'])

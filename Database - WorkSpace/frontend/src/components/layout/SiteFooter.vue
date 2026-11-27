@@ -7,7 +7,11 @@ import logo from '../../assets/forge-logo.png'
     <div class="inner">
       <img :src="logo" alt="FORGE" class="logo" />
       <p class="legal">Forge · Database System 課程專案</p>
-      <RouterLink :to="{ name: 'merchant-manage' }">賣家管理</RouterLink>
+      <nav class="links" aria-label="站務導覽">
+        <RouterLink :to="{ name: 'merchant-manage' }">賣家管理</RouterLink>
+        <RouterLink :to="{ name: 'support' }">客服中心</RouterLink>
+        <RouterLink :to="{ name: 'admin-support' }">管理後台</RouterLink>
+      </nav>
     </div>
   </footer>
 </template>
@@ -35,5 +39,12 @@ import logo from '../../assets/forge-logo.png'
 
 .legal {
   margin: 8px 0 0;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
 }
 </style>

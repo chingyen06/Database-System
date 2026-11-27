@@ -10,7 +10,7 @@ export const GLOBAL_MENU = [
   { label: '購物車', to: { name: 'cart' }, mobile: true },
   { label: '社群', backend: false, children: [lacking('我的好友'), lacking('玩家評論')] },
   lacking('關於'),
-  { label: '客服中心', backend: false, children: [lacking('提出回報'), lacking('我的回報紀錄')] },
+  { label: '客服中心', to: { name: 'support' } },
 ]
 
 export const BROWSE_MENU = {

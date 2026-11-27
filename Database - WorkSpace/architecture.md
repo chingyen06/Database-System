@@ -1,6 +1,6 @@
 # Forge 數位遊戲發行與商城平台 — 系統架構與設計手冊
 
-Forge 是國立臺北科技大學「資料庫系統」課程的團隊期末專案，主題為數位遊戲發行與線上商城。本文記錄 `frontend` 分支截至 2026-11-14 的系統架構與實作現況，以路由、控制器、migration 與 Seeder 為準。
+Forge 是國立臺北科技大學「資料庫系統」課程的團隊期末專案，主題為數位遊戲發行與線上商城。本文以路由、控制器、migration 與 Seeder 為準。客服及管理員登入相關內容更新於 2026-11-27。
 
 ## 目錄
 
@@ -15,13 +15,13 @@ Forge 是國立臺北科技大學「資料庫系統」課程的團隊期末專�
 
 ## 一、功能範圍
 
-| 領域 | `frontend` 分支現況 |
+| 領域 | 實作現況 |
 | --- | --- |
 | 遊戲商城 | Vue 提供首頁、遊戲列表與遊戲詳情。Laravel 提供遊戲列表、精選、詳情、分類與標籤查詢。 |
 | 玩家與商家 | Laravel 提供玩家和商家的列表、搜尋及詳情查詢。遊戲頁可顯示關聯商家。Vue 尚未提供玩家或商家專頁。 |
 | 數位庫藏 | 每位玩家有一筆庫藏。Vue 的「遊戲庫」可切換玩家、查看遊戲數量、搜尋及翻頁，並連到遊戲詳情。 |
 | 交易 | 玩家登入後可加入或移除遊戲、使用錢包結帳，並查看自己的訂單。購買成功的遊戲會出現在遊戲庫。 |
-| 社群與管理 | Migration 定義評論、好友、檢舉、管理員分派與稽核資料。對應操作尚無 API，遊戲詳情的評論區為占位。 |
+| 社群與管理 | 遊戲詳情可查看及管理評論。玩家與賣家可提交客服回報。管理員以電子郵件與密碼登入後台，查詢、受理及結案。好友關聯目前由資料表定義。 |
 
 商城和遊戲庫查詢維持開發用 GET API。購物車和訂單 API 使用玩家登入憑證。資料表設計涵蓋玩家、商家成員與管理員三種角色。
 
@@ -113,7 +113,7 @@ erDiagram
 | `players` | `user_id` | 外鍵指向 `users.id`，記錄玩家 `name`。 |
 | `merchants` | `id` | 商家名稱、描述、地區 `region`、成立日期 `found_date`。 |
 | `merchant_members` | `user_id` | 帳號延伸身分，經 `merchant_id` 隸屬商家，記錄姓名、`join_date` 和 `level`。 |
-| `admins` | `user_id` | 帳號延伸身分，記錄管理員姓名與 `level`。 |
+| `admins` | `user_id` | 對應 EER 的 `Admin` 子類。`user_id` 同時參照 `users.id`，記錄 `name`、`level`、啟用狀態 `is_active` 和建立、更新時間。登入資料存於 `users`。 |
 | `games` | `id` | 遊戲名稱、描述、發行日、版本、分級、更新時間與 `price`。每款遊戲屬於一個分類，可連結一個商家（`merchant_id` 可空）。 |
 | `categories` | `id` | 遊戲主分類，名稱唯一。 |
 | `tags` | `id` | 標籤字典，名稱唯一。 |
@@ -132,7 +132,7 @@ erDiagram
 | `friend` | `(requester_id, receiver_id)` | 有方向的好友關聯，兩個欄位都參照 `players.user_id`。 |
 | `reports` | `id` | 檢舉來源、時間、狀態、結果與內容。來源包含 `reporter_role` 和兩個可空的來源外鍵。 |
 | `admin_report` | `(admin_id, report_id)` | 管理員與檢舉案件的多對多關聯。 |
-| `operate_records` | `id` | 記錄使用者、操作時間與 `log`。 |
+| `operate_records` | `id` | 記錄使用者、操作時間與 `log`。實作用可空的 `report_id` 查詢案件的操作紀錄。 |
 | `admin_operate_record` | `(admin_id, operate_record_id)` | 管理員與操作紀錄的多對多關聯。 |
 
 ### 3.3 資料完整性
@@ -168,7 +168,7 @@ erDiagram
 | `Requirement` | `game()`，`others` 轉為陣列。 |
 | `Media` | `game()`。 |
 | `Review` | `player()`、`game()`。 |
-| `Report` | `player()`、`merchantMember()`、`admin()`，`reporter` 存取器依 `reporter_role` 取回來源。 |
+| `Report` | `player()`、`merchantMember()`、`admin()`、`activity()`，`reporter` 存取器依 `reporter_role` 取回來源。 |
 | `OperateRecord` | `user()`，`admin()` 透過 `admin_operate_record` 取得管理員。 |
 
 `OrderItem`、`Media` 與 `Requirement` 使用複合主鍵。結帳新增 `OrderItem` 時會指定訂單內的明細序號。`Player` 的好友方法引用了目前缺少的 `Friend` 模型，且 `HasMany` 的匯入名稱拼成 `HaMany`。
@@ -187,6 +187,8 @@ erDiagram
 | `/library` | `LibraryView` 透過 `LibraryRepository` 載入玩家清單、庫藏摘要及遊戲清單。遊戲卡片連到既有的遊戲詳情路由。 |
 | `/cart` | `CartView` 顯示已登入玩家的遊戲、錢包餘額及合計，支援加入、移除及結帳。 |
 | `/orders` | `OrdersView` 分頁顯示已登入玩家的訂單與遊戲明細。 |
+| `/support` | `SupportView` 讓玩家或賣家提交回報，並查看自己的案件與處理結果。 |
+| `/admin/support` | `AdminSupportView` 提供電子郵件與密碼登入、案件篩選、受理、結案及處理紀錄。 |
 
 ```mermaid
 sequenceDiagram
@@ -214,7 +216,7 @@ sequenceDiagram
 
 `GameRepository` 目前只取 `response.data`，未處理分頁的 `links` 和 `meta`。因此首頁精選只依第一頁資料計算，商城列表也只呈現第一頁。商城前端尚未接上精選、分類、標籤與商家的獨立 API，也未接上價格範圍、排除免費、語言、平台與商家篩選。
 
-### 5.2 已註冊的 API
+### 5.2 主要 API
 
 | 方法與路徑 | 查詢或回傳內容 |
 | --- | --- |
@@ -238,6 +240,11 @@ sequenceDiagram
 | `POST /api/cart/checkout` | 驗證畫面上的 `games` 清單，每筆包含遊戲 `id` 與兩位小數的 `price` 字串。結帳成功後回傳新訂單（201）。 |
 | `GET /api/orders` | 分頁查詢自己的訂單與明細，預設每頁 10 筆，上限 100 筆。 |
 | `GET /api/orders/{id}` | 查詢自己的單筆訂單，查無或屬於其他玩家時回傳 404。 |
+| `GET /api/support/reports`、`POST /api/support/reports` | 玩家或賣家查詢自己的回報，或提交新的回報。 |
+| `POST /api/admin/session`、`DELETE /api/admin/session` | 以管理員電子郵件與密碼登入，或撤銷目前的登入憑證。 |
+| `GET /api/admin/reports`、`GET /api/admin/reports/{id}` | 管理員篩選案件清單、查詢單筆案件及其操作紀錄。 |
+| `PATCH /api/admin/reports/{id}` | 管理員受理或結案。結案時須填寫處理結果。 |
+| `GET /api/admin/accounts`、`PATCH /api/admin/accounts/{id}` | 僅 `super_admin` 可查看一般管理員帳號，或變更其啟用狀態。 |
 
 - 遊戲、商家與玩家的列表都接受 `page` 與 `per_page`，預設每頁 10 筆，上限 100 筆。數字 ID 查無資料時，詳情端點回傳 404。
 - 遊戲列表的條件參數為 `search`、`category_id`、`tag_id`、`min_price`、`max_price`、`exclude_free`、`language`、`platform`、`merchant_id` 和 `sort`。語言與平台以資料庫欄位值比對，例如 `Traditional_Chinese` 和 `windows`。
@@ -277,6 +284,18 @@ sequenceDiagram
 購物車頁在登入後讀取 `GET /api/cart`。頁面切換、登出或重新載入時，舊請求可以取消，避免先前的結果覆蓋目前的購物車。若收到資料庫更新提示，請依[登入後無法載入購物車](#83-登入後無法載入購物車)的步驟處理。購物車查詢使用 Laravel 已安裝的十進位運算套件計算合計，沒有商品時回傳 `0.00`。
 
 實作來源：[CartController](backend/app/Http/Controllers/Api/CartController.php)、[OrderController](backend/app/Http/Controllers/Api/OrderController.php)、[CartView](frontend/src/views/CartView.vue)、[OrdersView](frontend/src/views/OrdersView.vue)。
+
+### 5.6 客服與管理員登入
+
+首位管理員在後端以 `docker compose exec backend php artisan admin:bootstrap` 互動式建立。建立時需要至少 12 字的密碼，`users.password` 儲存雜湊，`admins.level` 設為 `super_admin`。公開註冊僅建立玩家。
+
+從頁尾開啟「管理後台」，輸入電子郵件及密碼即可登入。登入對同一 IP 每分鐘限制 5 次。成功時簽發有效期 30 分鐘、具 `admin` ability 的 Sanctum 憑證。每次後台 API 請求都檢查憑證、管理員身分及 `is_active`。先前的 MFA 設定專用憑證無法通過後台權限檢查。登出撤銷本次使用的憑證。
+
+`super_admin` 可以在管理後台啟用或停用一般管理員。停用也會撤銷該管理員的後台憑證。
+
+案件依序從待處理、處理中到已結案。後端在同一筆交易寫入案件狀態、管理員與案件的關聯，以及該次操作紀錄。玩家和賣家可在客服中心查看自己案件的結果。
+
+實作來源：[ShopSessionController](backend/app/Http/Controllers/Api/ShopSessionController.php)、[EnsureAdminSession](backend/app/Http/Middleware/EnsureAdminSession.php)、[ReportController](backend/app/Http/Controllers/Api/ReportController.php)、[AdminAccountsController](backend/app/Http/Controllers/Api/AdminAccountsController.php)、[AdminSupportView](frontend/src/views/AdminSupportView.vue)。
 
 ## 六、種子資料
 
@@ -336,10 +355,9 @@ Database - WorkSpace/
 
 ### 8.1 第一次啟動
 
-1. 開啟 Docker Desktop，確認 Linux 引擎運作。在專案根目錄用 PowerShell 切到 `frontend` 並進入工作目錄。
+1. 開啟 Docker Desktop，確認 Linux 引擎運作。在專案根目錄用 PowerShell 進入工作目錄。
 
    ```powershell
-   git switch frontend
    Set-Location 'Database - WorkSpace'
    ```
 
@@ -368,6 +386,8 @@ Database - WorkSpace/
 | 遊戲庫 | [http://localhost:5173/library](http://localhost:5173/library) |
 | 購物車 | [http://localhost:5173/cart](http://localhost:5173/cart) |
 | 訂單紀錄 | [http://localhost:5173/orders](http://localhost:5173/orders) |
+| 客服中心 | [http://localhost:5173/support](http://localhost:5173/support) |
+| 管理後台 | [http://localhost:5173/admin/support](http://localhost:5173/admin/support) |
 | 後端健康檢查 | [http://localhost:8000/api/health](http://localhost:8000/api/health) |
 | 查詢遊戲型錄 | [http://localhost:8000/api/games](http://localhost:8000/api/games) |
 | PostgreSQL 工具 | 主機 `localhost`、埠 `5432`、資料庫 `workspace`、使用者 `postgres`，密碼用 `.env` 的 `DB_PASSWORD`。 |
@@ -388,5 +408,14 @@ docker compose exec backend php artisan migrate:status
 ```
 
 確認 `2026_11_14_034848_align_cart_and_order_with_schema` 顯示 `Ran`，再回購物車按「重新載入」。這支 migration 會保留現有購物車品項和訂單，並為缺少購物車的玩家補建一筆。若狀態已是 `Ran` 但仍載入失敗，請確認後端容器使用的資料庫，並查閱 `docker compose logs --tail=80 backend`。
+
+### 8.4 補回管理員啟用欄位
+
+新資料庫會由既有的 [admins migration](backend/database/migrations/2026_10_10_024914_create_admins_table.php) 建立 `is_active`。已執行過該 migration 且缺少 `is_active` 的開發資料庫，可在 PostgreSQL 執行下列 SQL。舊環境若已有 MFA 欄位，可原樣保留。
+
+```sql
+ALTER TABLE public.admins
+    ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true;
+```
 
 環境變數與基本操作另見 [WorkSpace README](README.md)。

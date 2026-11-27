@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\PersonalAccessToken;
 
 class ShopSessionController extends Controller
@@ -62,6 +62,29 @@ class ShopSessionController extends Controller
                 'token' => $token->plainTextToken,
             ],
         ]);
+    }
+
+    public function storeAdmin(Request $request): JsonResponse
+    {
+        $credentials = $request->validate([
+            'email' => ['required', 'email', 'max:255'],
+            'password' => ['required', 'string', 'max:255'],
+        ]);
+
+        $guard = Auth::guard('web');
+        abort_unless($guard->validate($credentials), 401, '管理員帳號或密碼不正確。');
+
+        $user = $guard->getLastAttempted();
+        $token = DB::transaction(function () use ($user): string {
+            $admin = $user->admin()->lockForUpdate()->first();
+            abort_unless($admin?->is_active, 401, '管理員帳號或密碼不正確。');
+
+            $user->tokens()->where('name', 'admin-support')->delete();
+
+            return $user->createToken('admin-support', ['admin'], now()->addMinutes(30))->plainTextToken;
+        });
+
+        return response()->json(['data' => ['token' => $token]])->header('Cache-Control', 'no-store');
     }
 
     public function destroy(Request $request): JsonResponse

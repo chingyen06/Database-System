@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Admin extends Model
 {
+    public const SUPER_ADMIN = 'super_admin';
+
     protected $primaryKey = 'user_id';
 
     public $incrementing = false;
@@ -19,22 +21,9 @@ class Admin extends Model
         'level',
     ];
 
-    protected $hidden = [
-        'two_factor_secret',
-        'recovery_codes',
-        'last_totp_step',
-    ];
-
     protected function casts(): array
     {
-        return [
-            'is_active' => 'boolean',
-            'two_factor_secret' => 'encrypted',
-            'two_factor_confirmed_at' => 'datetime',
-            'recovery_codes' => 'array',
-            'last_totp_step' => 'integer',
-            'last_login_at' => 'datetime',
-        ];
+        return ['is_active' => 'boolean'];
     }
 
     public function user(): BelongsTo

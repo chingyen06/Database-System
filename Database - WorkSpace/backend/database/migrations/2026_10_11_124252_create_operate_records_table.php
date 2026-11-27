@@ -21,6 +21,7 @@ return new class extends Migration
                 ->on('users')
                 ->restrictOnDelete();
 
+            $table->foreignId('report_id')->nullable()->index()->constrained('reports')->nullOnDelete();
             $table->timestamp('datetime')->useCurrent();
             $table->text('log');
 

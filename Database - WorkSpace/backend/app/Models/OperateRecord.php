@@ -10,11 +10,12 @@ class OperateRecord extends Model
 {
     protected $fillable = [
         'user_id',
+        'report_id',
         'datetime',
         'log',
     ];
 
-    protected $cast = [
+    protected $casts = [
         'datetime' => 'datetime',
     ];
 

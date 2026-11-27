@@ -6,6 +6,7 @@ use App\Models\Admin;
 use App\Models\User;
 use Closure;
 use Illuminate\Console\Command;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -14,19 +15,20 @@ use RuntimeException;
 class BootstrapAdmin extends Command
 {
     protected $signature = 'admin:bootstrap';
-    
-    protected $description = 'First super Admin, then MFA setting';
+
+    protected $description = '建立首位管理員';
 
     public function handle()
     {
-        if(! $this->input->isInteractive()){
+        if (! $this->input->isInteractive()) {
             $this->error('此指令需以互動方式進行');
+
             return self::FAILURE;
         }
 
-        if(Admin::query()->exists()){
+        if (Admin::query()->exists()) {
             $this->error('已有Admin資料，無法再建立First Admin');
-            $this->line('本指令不會修改既有帳號、密碼、MFA');
+            $this->line('本指令只用於建立首位管理員');
 
             return self::FAILURE;
         }
@@ -55,7 +57,7 @@ class BootstrapAdmin extends Command
                 'string',
                 'email',
                 'max:255',
-                'unique:users, email',
+                'unique:users,email',
             ],
             'name' => [
                 'required',
@@ -68,12 +70,12 @@ class BootstrapAdmin extends Command
                 'string',
                 'min:12',
                 'confirmed',
-                function(string $attribute, mixed $value, Closure $fail): variant_mod{
-                    if(string($value) > 72){
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    if (strlen($value) > 72) {
                         $fail('密碼不得超過 72 bytes');
                     }
 
-                    if(str_contains($value, '\0')){
+                    if (str_contains($value, "\0")) {
                         $fail('密碼包含不允許的字元');
                     }
                 },
@@ -88,10 +90,11 @@ class BootstrapAdmin extends Command
             'password.confirmed' => '兩次輸入的密碼不一致',
         ]);
 
-        if($validator->fails()){
-            foreach($validator->error()->all() as $message){
+        if ($validator->fails()) {
+            foreach ($validator->errors()->all() as $message) {
                 $this->error($message);
             }
+
             return self::FAILURE;
         }
 
@@ -100,10 +103,10 @@ class BootstrapAdmin extends Command
                 $email,
                 $name,
                 $password
-            ): User{
+            ): User {
                 DB::select('SELECT pg_advisory_xact_lock(726301, 1)');
 
-                if(Admin::query()->exists()){
+                if (Admin::query()->exists()) {
                     throw new RuntimeException('已有Admin資料，停止建立');
                 }
 
@@ -111,23 +114,24 @@ class BootstrapAdmin extends Command
                     'email' => $email,
                     'password' => $password,
                     'wallet' => 0,
-                    'register_date' => now()
+                    'register_date' => now(),
                 ]);
 
-                $admin = new Admin();
+                $admin = new Admin;
                 $admin->name = $name;
-                $admin->level = 'super_admin';
+                $admin->level = Admin::SUPER_ADMIN;
                 $admin->is_active = true;
 
                 $user->admin()->save($admin);
 
                 return $user;
             });
-        }catch (UniqueConstraintViolationException $exception){
+        } catch (UniqueConstraintViolationException $exception) {
             $this->error('資料發生唯一性衝突，建立已回復，未覆蓋既有資料');
+
             return self::FAILURE;
-        }catch(RuntimeException $exception){
-            if($exception instanceof \Illuminate\Database\QueryException){
+        } catch (RuntimeException $exception) {
+            if ($exception instanceof QueryException) {
                 $this->error('資料庫操作失敗，建立已回復');
 
                 return self::FAILURE;
@@ -141,16 +145,15 @@ class BootstrapAdmin extends Command
         $this->info('首位 Super Admin 已建立');
 
         $this->table(
-            ['User ID', 'Email', 'Level', 'MFA'],
+            ['User ID', 'Email', 'Level'],
             [[
                 $user->id,
                 $user->email,
-                'super_admin',
-                '尚未設定',
+                Admin::SUPER_ADMIN,
             ]]
         );
 
-        $this->warn('尚未核發任何 Token; 下一步須完成 MFA 設定');
+        $this->line('請使用建立的電子郵件與密碼登入管理後台');
 
         return self::SUCCESS;
     }
