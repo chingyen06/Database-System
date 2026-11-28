@@ -1,28 +1,30 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { LibraryRepository } from '../api/LibraryRepository'
+import { useShopStore } from '../stores/shopStore'
 import StatusMessage from '../components/common/StatusMessage.vue'
 import GameCover from '../components/game/GameCover.vue'
 
 const repository = new LibraryRepository()
 const route = useRoute()
 const router = useRouter()
-const players = ref([])
+const shop = useShopStore()
 const games = ref([])
 const summary = ref(null)
 const pagination = ref(null)
-const loadingPlayers = ref(true)
 const loadingLibrary = ref(false)
-const playerError = ref('')
 const libraryError = ref('')
 const retryCount = ref(0)
-const playersRequest = new AbortController()
 
-const playerId = computed(() => {
-  const player = players.value.find(({ user_id }) => String(user_id) === route.query.player)
-  return player?.user_id ?? players.value[0]?.user_id
+const requestedPlayer = computed(() => {
+  const value = route.query.player
+  return typeof value === 'string' && /^[1-9]\d*$/.test(value) ? value : null
 })
+const playerId = computed(() => requestedPlayer.value ?? shop.playerId)
+const viewingFriend = computed(
+  () => requestedPlayer.value !== null && requestedPlayer.value !== String(shop.playerId),
+)
 const search = computed(() => (typeof route.query.search === 'string' ? route.query.search : ''))
 const keyword = ref(search.value)
 const page = computed(() => {
@@ -30,51 +32,47 @@ const page = computed(() => {
   return Number.isSafeInteger(value) && value > 0 ? value : 1
 })
 
-async function loadPlayers() {
-  loadingPlayers.value = true
-  playerError.value = ''
-
-  try {
-    players.value = await repository.getPlayers(playersRequest.signal)
-  } catch {
-    if (!playersRequest.signal.aborted) playerError.value = '無法載入玩家名單，請再試一次。'
-  } finally {
-    loadingPlayers.value = false
-  }
-}
-
-onMounted(loadPlayers)
-onUnmounted(() => playersRequest.abort())
 watch(search, (value) => (keyword.value = value))
 
 watch(
-  [playerId, search, page, retryCount],
-  async ([id, term, pageNumber], _, onCleanup) => {
-    if (id == null) return
+  [() => shop.token, playerId, search, page, retryCount],
+  async ([token, id, term, pageNumber], _, onCleanup) => {
+    summary.value = null
+    games.value = []
+    pagination.value = null
+    libraryError.value = ''
+    loadingLibrary.value = false
+    if (!token || id == null) return
 
     const request = new AbortController()
     onCleanup(() => request.abort())
 
     loadingLibrary.value = true
-    libraryError.value = ''
 
     try {
-      const [details, result] = await Promise.all([
-        repository.getSummary(id, request.signal),
-        repository.getGames(id, { search: term, page: pageNumber }, request.signal),
-      ])
+      const [details, result] = await shop.run((session) =>
+        Promise.all([
+          repository.getSummary(session, id, request.signal),
+          repository.getGames(session, id, { search: term, page: pageNumber }, request.signal),
+        ]),
+      )
       if (request.signal.aborted) return
 
       if (pageNumber > result.meta.last_page) {
-        await router.replace(libraryLocation(id, term, result.meta.last_page))
+        await router.replace(libraryLocation(term, result.meta.last_page))
         return
       }
 
       summary.value = details
       games.value = result.games
       pagination.value = result.meta
-    } catch {
-      if (!request.signal.aborted) libraryError.value = '無法載入遊戲庫，請再試一次。'
+    } catch (failure) {
+      if (!request.signal.aborted) {
+        libraryError.value =
+          failure.status === 403
+            ? '只有本人及已接受邀請的好友可以查看這個遊戲庫。'
+            : '無法載入遊戲庫，請再試一次。'
+      }
     } finally {
       if (!request.signal.aborted) loadingLibrary.value = false
     }
@@ -82,44 +80,36 @@ watch(
   { immediate: true },
 )
 
-function libraryLocation(id, term = '', pageNumber = 1) {
+function libraryLocation(term = '', pageNumber = 1) {
   return {
     name: 'library',
-    query: { player: id, search: term || undefined, page: pageNumber > 1 ? pageNumber : undefined },
+    query: {
+      player: viewingFriend.value ? requestedPlayer.value : undefined,
+      search: term || undefined,
+      page: pageNumber > 1 ? pageNumber : undefined,
+    },
   }
 }
 
 function submitSearch() {
   const term = keyword.value.trim()
   keyword.value = term
-  router.push(libraryLocation(playerId.value, term))
-}
-
-function retry() {
-  if (playerError.value) return loadPlayers()
-  retryCount.value += 1
+  router.push(libraryLocation(term))
 }
 </script>
 
 <template>
   <div class="page library">
     <header class="library-header">
-      <h1>遊戲庫</h1>
-      <div v-if="players.length" class="player-picker">
-        <label for="library-player">玩家</label>
-        <select
-          id="library-player"
-          :value="playerId"
-          @change="router.push(libraryLocation($event.target.value))"
-        >
-          <option v-for="player in players" :key="player.user_id" :value="player.user_id">
-            {{ player.name }} (#{{ player.user_id }})
-          </option>
-        </select>
-      </div>
+      <h1>{{ viewingFriend && summary ? `${summary.player_name}的遊戲庫` : '遊戲庫' }}</h1>
+      <nav v-if="shop.token" class="library-links" aria-label="庫藏導覽">
+        <RouterLink v-if="viewingFriend" :to="{ name: 'library' }">我的遊戲庫</RouterLink>
+        <RouterLink :to="{ name: 'friends' }">我的好友</RouterLink>
+      </nav>
     </header>
 
-    <form v-if="players.length" class="library-search" role="search" @submit.prevent="submitSearch">
+    <p v-if="!shop.token">請先<RouterLink :to="{ name: 'cart' }">登入玩家帳號</RouterLink>查看遊戲庫。</p>
+    <form v-if="shop.token" class="library-search" role="search" @submit.prevent="submitSearch">
       <input
         v-model="keyword"
         type="search"
@@ -130,21 +120,15 @@ function retry() {
       <button type="submit">搜尋</button>
     </form>
 
-    <div aria-live="polite">
+    <div v-if="shop.token" aria-live="polite">
       <StatusMessage
-        :loading="loadingPlayers || loadingLibrary"
-        :error="playerError || libraryError"
-        :empty="!players.length || !games.length"
-        :empty-text="
-          !players.length
-            ? '目前沒有玩家資料'
-            : search
-              ? '找不到符合條件的遊戲'
-              : '這個遊戲庫還沒有遊戲'
-        "
+        :loading="loadingLibrary"
+        :error="libraryError"
+        :empty="!games.length"
+        :empty-text="search ? '找不到符合條件的遊戲' : '這個遊戲庫還沒有遊戲'"
       />
     </div>
-    <button v-if="playerError || libraryError" class="retry" type="button" @click="retry">
+    <button v-if="shop.token && libraryError" class="retry" type="button" @click="retryCount += 1">
       重新載入
     </button>
 
@@ -167,13 +151,13 @@ function retry() {
       </ul>
 
       <nav v-if="pagination.last_page > 1" class="pagination" aria-label="遊戲庫分頁">
-        <RouterLink v-if="page > 1" :to="libraryLocation(playerId, search, page - 1)"
+        <RouterLink v-if="page > 1" :to="libraryLocation(search, page - 1)"
           >上一頁</RouterLink
         >
         <span>第 {{ page }} / {{ pagination.last_page }} 頁</span>
         <RouterLink
           v-if="page < pagination.last_page"
-          :to="libraryLocation(playerId, search, page + 1)"
+          :to="libraryLocation(search, page + 1)"
           >下一頁</RouterLink
         >
       </nav>
@@ -197,19 +181,13 @@ h1 {
   font-size: 28px;
 }
 
-.player-picker,
+.library-links,
 .library-search {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.player-picker {
-  min-width: 0;
-  white-space: nowrap;
-}
-
-.player-picker select,
 .library-search input {
   min-width: 0;
   padding: 8px 10px;

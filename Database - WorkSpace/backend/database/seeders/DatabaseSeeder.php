@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
             MediaSeeder::class,
             UserSeeder::class,
             PlayerSeeder::class,
+            FriendSeeder::class,
             AdminSeeder::class,
             MerchantMemberSeeder::class,
             CartSeeder::class,

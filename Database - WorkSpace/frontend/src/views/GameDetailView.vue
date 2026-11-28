@@ -42,17 +42,19 @@ watch(
   { immediate: true },
 )
 watch(
-  [() => props.id, () => shop.playerId],
-  async ([id, playerId], _, onCleanup) => {
+  [() => props.id, () => shop.playerId, () => shop.token],
+  async ([id, playerId, token], _, onCleanup) => {
     owned.value = false
-    if (!playerId) return
+    if (!playerId || !token) return
     const request = new AbortController()
     onCleanup(() => request.abort())
     try {
-      const ids = await libraryRepository.getOwnedIds(playerId, request.signal)
+      const ids = await shop.run((session) =>
+        libraryRepository.getOwnedIds(session, playerId, request.signal),
+      )
       if (!request.signal.aborted) owned.value = ids.has(Number(id))
     } catch {
-      owned.value = false
+      if (!request.signal.aborted) owned.value = false
     }
   },
   { immediate: true },

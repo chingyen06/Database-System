@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AdminAccountsController;
 use App\Http\Controllers\Api\CartController;
 use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\FriendController;
 use App\Http\Controllers\Api\GameController;
 use App\Http\Controllers\Api\LibraryController;
 use App\Http\Controllers\Api\MerchantController;
@@ -40,11 +41,6 @@ Route::get('/players', [PlayerController::class, 'index']);
 Route::get('/players/{id}', [PlayerController::class, 'show'])
     ->whereNumber('id');
 
-Route::get('/players/{id}/library', [LibraryController::class, 'show'])
-    ->whereNumber('id');
-Route::get('/players/{id}/library/games', [LibraryController::class, 'games'])
-    ->whereNumber('id');
-
 Route::post('/register', [RegisterController::class, 'store'])
     ->middleware('throttle:5,1');
 
@@ -59,6 +55,12 @@ Route::post('/admin/session', [ShopSessionController::class, 'storeAdmin'])
 
 Route::middleware(['auth:sanctum', CheckAbilities::class.':shop'])->group(function () {
     Route::delete('/shop/session', [ShopSessionController::class, 'destroy']);
+    Route::get('/friends', [FriendController::class, 'index']);
+    Route::post('/friends/{id}', [FriendController::class, 'store'])->whereNumber('id');
+    Route::patch('/friends/{id}', [FriendController::class, 'accept'])->whereNumber('id');
+    Route::delete('/friends/{id}', [FriendController::class, 'destroy'])->whereNumber('id');
+    Route::get('/players/{id}/library', [LibraryController::class, 'show'])->whereNumber('id');
+    Route::get('/players/{id}/library/games', [LibraryController::class, 'games'])->whereNumber('id');
     Route::get('/cart', [CartController::class, 'show']);
     Route::put('/cart/games/{gameId}', [CartController::class, 'store'])
         ->whereNumber('gameId');

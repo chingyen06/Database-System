@@ -1,6 +1,6 @@
 # Forge 數位遊戲發行與商城平台 — 系統架構與設計手冊
 
-Forge 是國立臺北科技大學「資料庫系統」課程的團隊期末專案，主題為數位遊戲發行與線上商城。本文以路由、控制器、migration 與 Seeder 為準。客服及管理員登入相關內容更新於 2026-11-27。
+Forge 是國立臺北科技大學「資料庫系統」課程的團隊期末專案，主題為數位遊戲發行與線上商城。本文以路由、控制器、migration 與 Seeder 為準。好友與庫藏可見性更新於 2026-11-28。
 
 ## 目錄
 
@@ -19,11 +19,11 @@ Forge 是國立臺北科技大學「資料庫系統」課程的團隊期末專�
 | --- | --- |
 | 遊戲商城 | Vue 提供首頁、遊戲列表與遊戲詳情。Laravel 提供遊戲列表、精選、詳情、分類與標籤查詢。 |
 | 玩家與商家 | Laravel 提供玩家和商家的列表、搜尋及詳情查詢。遊戲頁可顯示關聯商家。Vue 尚未提供玩家或商家專頁。 |
-| 數位庫藏 | 每位玩家有一筆庫藏。Vue 的「遊戲庫」可切換玩家、查看遊戲數量、搜尋及翻頁，並連到遊戲詳情。 |
+| 數位庫藏 | 每位玩家有一筆庫藏。登入後可查看自己的庫藏，並從好友清單開啟已接受邀請的好友庫藏。兩者都支援搜尋及分頁。 |
 | 交易 | 玩家登入後可加入或移除遊戲、使用錢包結帳，並查看自己的訂單。購買成功的遊戲會出現在遊戲庫。 |
-| 社群與管理 | 遊戲詳情可查看及管理評論。玩家與賣家可提交客服回報。管理員以電子郵件與密碼登入後台，查詢、受理及結案。好友關聯目前由資料表定義。 |
+| 社群與管理 | 遊戲詳情可查看及管理評論。玩家可搜尋其他玩家、發送及回覆好友邀請。玩家與賣家可提交客服回報，管理員可查詢、受理及結案。 |
 
-商城和遊戲庫查詢維持開發用 GET API。購物車和訂單 API 使用玩家登入憑證。資料表設計涵蓋玩家、商家成員與管理員三種角色。
+商城提供公開查詢。好友、遊戲庫、購物車和訂單 API 使用玩家登入憑證。資料表設計涵蓋玩家、商家成員與管理員三種角色。
 
 ## 二、三層架構與容器
 
@@ -129,7 +129,7 @@ erDiagram
 | `libraries` | `player_id` | 每位玩家恰有一筆庫藏。主鍵同時參照 `players.user_id`。 |
 | `library_game` | `(player_id, game_id)` | 庫藏收錄的遊戲，`player_id` 參照 `libraries.player_id`。 |
 | `reviews` | `id` | 連結玩家與遊戲，記錄評論內容和時間。 |
-| `friend` | `(requester_id, receiver_id)` | 有方向的好友關聯，兩個欄位都參照 `players.user_id`。 |
+| `friend` | `(requester_id, receiver_id)` | 兩個欄位都參照 `players.user_id`。單向紀錄表示待接受邀請，正反兩筆紀錄表示已成為好友。 |
 | `reports` | `id` | 檢舉來源、時間、狀態、結果與內容。來源包含 `reporter_role` 和兩個可空的來源外鍵。 |
 | `admin_report` | `(admin_id, report_id)` | 管理員與檢舉案件的多對多關聯。 |
 | `operate_records` | `id` | 記錄使用者、操作時間與 `log`。實作用可空的 `report_id` 查詢案件的操作紀錄。 |
@@ -155,6 +155,7 @@ erDiagram
 | --- | --- |
 | `User` | `player()`、`admin()`、`merchantMember()`。錢包轉為兩位小數，密碼雜湊且在序列化時隱藏，註冊時間轉為日期時間。 |
 | `Player` | `user()`、`library()`，另宣告 `sentFriendships()`、`receivedFriendships()`。 |
+| `Friend` | `requester()`、`receiver()` 連回玩家，`between()` 查詢兩位玩家之間的紀錄。 |
 | `Admin` | `user()` 連回帳號。 |
 | `Merchant` | `games()` 透過 `games.merchant_id` 取得遊戲，`found_date` 轉為日期。 |
 | `MerchantMember` | `user()` 及 `merchant()`。 |
@@ -171,7 +172,7 @@ erDiagram
 | `Report` | `player()`、`merchantMember()`、`admin()`、`activity()`，`reporter` 存取器依 `reporter_role` 取回來源。 |
 | `OperateRecord` | `user()`，`admin()` 透過 `admin_operate_record` 取得管理員。 |
 
-`OrderItem`、`Media` 與 `Requirement` 使用複合主鍵。結帳新增 `OrderItem` 時會指定訂單內的明細序號。`Player` 的好友方法引用了目前缺少的 `Friend` 模型，且 `HasMany` 的匯入名稱拼成 `HaMany`。
+`OrderItem`、`Media` 與 `Requirement` 使用複合主鍵。結帳新增 `OrderItem` 時會指定訂單內的明細序號。好友寫入以邀請者與接收者 ID 成對操作，沿用 `friend` 的複合主鍵。
 
 模型來源：[backend/app/Models](backend/app/Models)。
 
@@ -184,7 +185,8 @@ erDiagram
 | `/` | `HomeView` 透過 Pinia 載入 `GET /api/games` 的第一頁，在前端選出最多 5 款精選，並產生新品、熱門、價格區間和分類／標籤區塊。 |
 | `/games` | `GamesView` 將關鍵字、分類、標籤和排序放入網址 query，由 `GameRepository` 傳給 `GET /api/games`。分類和標籤選項由已載入的遊戲型錄擷取。 |
 | `/games/:id` | `GameDetailView` 使用 `GET /api/games/{id}`，呈現商家、媒體、語言、平台、版本、銷量和配備。配備分頁由前端依 `os` 文字判斷。 |
-| `/library` | `LibraryView` 透過 `LibraryRepository` 載入玩家清單、庫藏摘要及遊戲清單。遊戲卡片連到既有的遊戲詳情路由。 |
+| `/library` | `LibraryView` 預設顯示自己的庫藏。從好友清單可開啟對方的庫藏。 |
+| `/friends` | `FriendsView` 支援搜尋玩家、邀請、接受、拒絕、取消邀請及解除好友。 |
 | `/cart` | `CartView` 顯示已登入玩家的遊戲、錢包餘額及合計，支援加入、移除及結帳。 |
 | `/orders` | `OrdersView` 分頁顯示已登入玩家的訂單與遊戲明細。 |
 | `/support` | `SupportView` 讓玩家或賣家提交回報，並查看自己的案件與處理結果。 |
@@ -230,8 +232,10 @@ sequenceDiagram
 | `GET /api/merchants/{id}` | 單筆商家資料，包含 `games_count`。 |
 | `GET /api/players` | 分頁玩家列表。支援 `search` 以 `ILIKE` 搜尋名稱，依 `user_id` 排序。 |
 | `GET /api/players/{id}` | 以 `players.user_id` 查詢單筆玩家，回傳 `user_id` 和 `name`。 |
-| `GET /api/players/{id}/library` | 查詢玩家的庫藏摘要，回傳 `player_id` 與 `games_count`。 |
-| `GET /api/players/{id}/library/games` | 分頁列出玩家庫藏的遊戲，支援按遊戲名稱搜尋。 |
+| `GET /api/players/{id}/library` | 本人或已接受邀請的好友可查庫藏摘要，回傳 `player_id`、`player_name` 與 `games_count`。 |
+| `GET /api/players/{id}/library/games` | 同樣檢查庫藏可見性，支援按遊戲名稱搜尋與分頁。 |
+| `GET /api/friends` | 依登入玩家回傳已接受的好友、收到及送出的邀請。 |
+| `POST /api/friends/{id}`、`PATCH /api/friends/{id}`、`DELETE /api/friends/{id}` | 向指定玩家邀請、接受來自該玩家的邀請，或拒絕、取消、解除雙方關係。 |
 | `POST /api/shop/session` | 驗證玩家電子郵件與密碼，簽發 8 小時有效的交易憑證。 |
 | `DELETE /api/shop/session` | 撤銷目前使用的交易憑證。 |
 | `GET /api/cart` | 查詢購物車、錢包餘額、遊戲與合計。玩家的購物車尚未補建，或資料庫仍缺少 `cart_game.player_id` 時，回傳 `503` 與 `cart_schema_update_required`。 |
@@ -255,24 +259,30 @@ sequenceDiagram
 
 ### 5.3 Library API
 
-- `{id}` 使用 `players.user_id`，也是 `libraries.player_id`。已存在的玩家即使沒有遊戲，兩個端點都回傳 `200`，摘要的 `games_count` 為 `0`，遊戲列表的 `data` 為 `[]`。查無玩家時回傳 `404`。
+- `{id}` 使用 `players.user_id`，也是 `libraries.player_id`。訪客回傳 `401`，未取得庫藏查看權限的登入帳號回傳 `403`。有查看權限且庫藏為空時回傳 `200`，摘要的 `games_count` 為 `0`，遊戲列表的 `data` 為 `[]`。有權限但查無庫藏時回傳 `404`。
 - 遊戲清單從 `Library::games()` 查詢 `library_game` 的關聯遊戲，依遊戲 ID 升冪排序。接受 `page`、`per_page` 與 `search`。每頁預設 10 筆，上限 100 筆，名稱搜尋不分大小寫且最多 255 字元，參數驗證失敗回傳 422。
 - 摘要由 `LibraryResource` 產生。遊戲清單沿用 `GameResource`，包含商家、分類、標籤、媒體和由訂單明細計算的 `sell_num`。分頁回應包含 `data`、`links` 和 `meta`。
-- 庫藏查詢沿用此分支的開發用 GET API，尚未套用登入與庫藏所有權檢查。
-
-例如 `GET /api/players/1/library/games?search=Hollow&per_page=10`。請將 `1` 換成既有的玩家 ID。
+例如使用玩家憑證呼叫 `GET /api/players/1/library/games?search=Hollow&per_page=10`。請將 `1` 換成自己的玩家 ID 或已接受邀請的好友 ID。
 
 實作來源：[LibraryController](backend/app/Http/Controllers/Api/LibraryController.php)、[LibraryResource](backend/app/Http/Resources/LibraryResource.php)。
 
 ### 5.4 遊戲庫頁面
 
-從主導覽列點「遊戲庫」，或在「瀏覽」選單開啟。`LibraryRepository` 透過 `GET /api/players` 讀取玩家名單，預設選第一位玩家，並以選定的 `user_id` 查詢庫藏摘要與遊戲清單。玩家選擇是開發用功能，目前沒有登入身分。
+從主導覽列點「遊戲庫」即可開啟自己的遊戲庫。朋友接受邀請後，可在「我的好友」點「查看遊戲庫」。遊戲詳情的「已在遊戲庫中」使用目前登入玩家的憑證查詢本人庫藏。
 
-- 搜尋依遊戲名稱在後端篩選，頁碼依回應的 `meta.last_page` 顯示。切換玩家時回到該玩家的第一頁，提交搜尋時從第一頁開始。
+- 搜尋依遊戲名稱在後端篩選，頁碼依回應的 `meta.last_page` 顯示。提交搜尋時從第一頁開始。
 - 選定的玩家、關鍵字及頁碼可用網址的 `player`、`search`、`page` 保存，例如 `/library?player=1&search=Hollow&page=2`。
-- 玩家名單為空、庫藏為空、搜尋無結果與載入失敗會分別顯示提示。載入失敗時可在頁面重新載入資料。要看到遊戲卡片，所選玩家的 `library_game` 必須已有遊戲關聯。
+- 訪客會看到登入入口。朋友尚未接受邀請或已解除好友時，開啟對方的舊連結會顯示權限提示。
 
 實作來源：[LibraryView](frontend/src/views/LibraryView.vue)、[LibraryRepository](frontend/src/api/LibraryRepository.js)。
+
+#### 好友邀請
+
+1. 玩家從「社群」進入好友頁，依玩家名稱搜尋並送出邀請。後端在 `friend` 寫入從邀請者指向接收者的一筆紀錄。
+2. 接收者可接受或拒絕。接受會補上反向紀錄，雙方即可互查庫藏。拒絕和取消都移除待接受的紀錄。
+3. 任一方解除好友時，後端同時移除正反兩筆紀錄，之後雙方的庫藏查詢都會重新依本人身分和好友關係判定。變更時會在交易內按玩家 ID 順序鎖定兩位玩家，避免同時互相邀請時直接形成好友。
+
+此流程沿用 EER 圖的兩個玩家外鍵和既有的好友 migration。實作來源：[FriendController](backend/app/Http/Controllers/Api/FriendController.php)、[FriendsView](frontend/src/views/FriendsView.vue)。
 
 ### 5.5 購物車與訂單流程
 
@@ -384,6 +394,7 @@ Database - WorkSpace/
 | --- | --- |
 | 前端商城 | [http://localhost:5173](http://localhost:5173) |
 | 遊戲庫 | [http://localhost:5173/library](http://localhost:5173/library) |
+| 我的好友 | [http://localhost:5173/friends](http://localhost:5173/friends) |
 | 購物車 | [http://localhost:5173/cart](http://localhost:5173/cart) |
 | 訂單紀錄 | [http://localhost:5173/orders](http://localhost:5173/orders) |
 | 客服中心 | [http://localhost:5173/support](http://localhost:5173/support) |

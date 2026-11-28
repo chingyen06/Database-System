@@ -8,7 +8,11 @@ export const GLOBAL_MENU = [
   },
   { label: '遊戲庫', to: { name: 'library' }, mobile: true },
   { label: '購物車', to: { name: 'cart' }, mobile: true },
-  { label: '社群', backend: false, children: [lacking('我的好友'), lacking('玩家評論')] },
+  {
+    label: '社群',
+    to: { name: 'friends' },
+    children: [{ label: '我的好友', to: { name: 'friends' } }, lacking('玩家評論')],
+  },
   lacking('關於'),
   { label: '客服中心', to: { name: 'support' } },
 ]
@@ -33,7 +37,7 @@ export const BROWSE_MENU = {
     { label: '訂單紀錄', to: { name: 'orders' }, backend: true },
     { label: '遊戲庫', to: { name: 'library' }, backend: true },
     lacking('我的評論'),
-    lacking('我的好友'),
+    { label: '我的好友', to: { name: 'friends' }, backend: true },
   ],
 }
 

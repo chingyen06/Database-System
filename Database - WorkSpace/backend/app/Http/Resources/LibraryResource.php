@@ -11,6 +11,7 @@ class LibraryResource extends JsonResource
     {
         return [
             'player_id' => $this->player_id,
+            'player_name' => $this->whenLoaded('player', fn () => $this->player->name),
             'games_count' => $this->whenCounted('games'),
         ];
     }

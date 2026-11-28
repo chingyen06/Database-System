@@ -19,4 +19,22 @@ return[
         'password' => 'merchant&12345',
         'register_date' => '2026-01-01 10:00:00',
     ],
+    [
+        'email' => 'friend1@example.com',
+        'wallet' => 0.00,
+        'password' => 'ForgePlay28!',
+        'register_date' => '2026-01-01 10:00:00',
+    ],
+    [
+        'email' => 'friend2@example.com',
+        'wallet' => 0.00,
+        'password' => 'ForgePlay28!',
+        'register_date' => '2026-01-01 10:00:00',
+    ],
+    [
+        'email' => 'friend3@example.com',
+        'wallet' => 0.00,
+        'password' => 'ForgePlay28!',
+        'register_date' => '2026-01-01 10:00:00',
+    ],
 ];
