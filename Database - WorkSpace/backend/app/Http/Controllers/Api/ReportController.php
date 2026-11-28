@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ReportResource;
 use App\Models\Admin;
+use App\Models\OperateRecord;
 use App\Models\Report;
 use App\Models\Reporter;
 use Illuminate\Http\JsonResponse;
@@ -75,9 +76,13 @@ class ReportController extends Controller
         )->additional(['meta' => ['can_manage_admins' => $admin->level === Admin::SUPER_ADMIN]]);
     }
 
-    public function adminShow(int $id): ReportResource
+    public function adminShow(Request $request, int $id): ReportResource
     {
-        return new ReportResource(Report::query()->with(['reporter', 'admin:user_id,name', 'activity'])->findOrFail($id));
+        $report = Report::query()->with(['reporter', 'admin:user_id,name', 'activity'])->findOrFail($id);
+        $admin = $request->attributes->get(Admin::class);
+        OperateRecord::recordViews($admin->user_id, $report->activity->modelKeys());
+
+        return new ReportResource($report);
     }
 
     public function adminUpdate(Request $request, int $id): ReportResource
@@ -105,12 +110,11 @@ class ReportController extends Controller
                 'result' => $next === Report::RESOLVED ? $validated['result'] : null,
             ]);
             $report->admin()->syncWithoutDetaching([$admin->user_id]);
-            $record = $report->activity()->create([
+            $report->activity()->create([
                 'user_id' => $admin->user_id,
                 'datetime' => now(),
                 'log' => $next === Report::RESOLVED ? '已結案。' : '已受理案件。',
             ]);
-            $record->admin()->attach($admin->user_id);
 
             return $report;
         }, 3);

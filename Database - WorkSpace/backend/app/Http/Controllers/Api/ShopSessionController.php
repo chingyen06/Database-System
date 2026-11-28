@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -24,11 +25,11 @@ class ShopSessionController extends Controller
         $user = $guard->getLastAttempted();
         abort_unless($user->player()->exists(), 401, '玩家帳號或密碼不正確。');
 
-        $token = $user->createToken('forge-shop', ['shop'], now()->addHours(8));
+        $token = $this->createShopToken($user, 'forge-shop', 'shop', '玩家登入。');
 
         return response()->json(['data' => [
             'player_id' => $user->id,
-            'token' => $token->plainTextToken,
+            'token' => $token,
         ]]);
     }
 
@@ -51,7 +52,7 @@ class ShopSessionController extends Controller
 
         abort_unless($member !== null && $member->merchant !== null, 401, '賣家帳號或密碼不正確');
 
-        $token = $user->createToken('forge-merchant', ['merchant'], now()->addHours(8));
+        $token = $this->createShopToken($user, 'forge-merchant', 'merchant', '賣家登入。');
 
         return response()->json([
             'data' => [
@@ -59,7 +60,7 @@ class ShopSessionController extends Controller
                 'merchant_id' => $member->merchant_id,
                 'name' => $member->name,
                 'level' => $member->level,
-                'token' => $token->plainTextToken,
+                'token' => $token,
             ],
         ]);
     }
@@ -81,7 +82,10 @@ class ShopSessionController extends Controller
 
             $user->tokens()->where('name', 'admin-support')->delete();
 
-            return $user->createToken('admin-support', ['admin'], now()->addMinutes(30))->plainTextToken;
+            $token = $user->createToken('admin-support', ['admin'], now()->addMinutes(30));
+            $user->operateRecords()->create(['log' => '管理員登入。']);
+
+            return $token->plainTextToken;
         });
 
         return response()->json(['data' => ['token' => $token]])->header('Cache-Control', 'no-store');
@@ -95,5 +99,15 @@ class ShopSessionController extends Controller
         }
 
         return response()->json(['data' => null]);
+    }
+
+    private function createShopToken(User $user, string $name, string $ability, string $log): string
+    {
+        return DB::transaction(function () use ($user, $name, $ability, $log): string {
+            $token = $user->createToken($name, [$ability], now()->addHours(8));
+            $user->operateRecords()->create(['log' => $log]);
+
+            return $token->plainTextToken;
+        });
     }
 }

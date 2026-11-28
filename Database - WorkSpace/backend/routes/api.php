@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\LibraryController;
 use App\Http\Controllers\Api\MerchantController;
 use App\Http\Controllers\Api\MerchantLaunchController;
 use App\Http\Controllers\Api\MerchantManagerController;
+use App\Http\Controllers\Api\OperateRecordController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\PlayerController;
 use App\Http\Controllers\Api\RegisterController;
@@ -95,6 +96,8 @@ Route::middleware(['auth:sanctum', CheckForAnyAbility::class.':shop,merchant'])-
 
 Route::middleware(['auth:sanctum', EnsureAdminSession::class])->group(function () {
     Route::delete('/admin/session', [ShopSessionController::class, 'destroy']);
+    Route::get('/admin/operate-records', [OperateRecordController::class, 'index']);
+    Route::get('/admin/operate-records/{id}', [OperateRecordController::class, 'show'])->whereNumber('id');
     Route::get('/admin/reports', [ReportController::class, 'adminIndex']);
     Route::get('/admin/reports/{id}', [ReportController::class, 'adminShow'])->whereNumber('id');
     Route::patch('/admin/reports/{id}', [ReportController::class, 'adminUpdate'])->whereNumber('id');

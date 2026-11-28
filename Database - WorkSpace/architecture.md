@@ -103,8 +103,8 @@ erDiagram
     reporters ||--o{ reports : "提交檢舉"
     admins ||--o{ admin_report : "分派"
     reports ||--|{ admin_report : "處理案件"
-    admins ||--o{ admin_operate_record : "稽核關聯"
-    operate_records ||--o{ admin_operate_record : "關聯紀錄"
+    admins ||--o{ admin_operate_record : "查閱"
+    operate_records ||--o{ admin_operate_record : "被查閱"
 ```
 
 ### 3.2 業務資料表與主鍵
@@ -135,8 +135,8 @@ erDiagram
 | `reporters` | `id` | 檢舉人的身分，`player_id` 和 `merchant_member_id` 恰好填其中一欄，各來源可對應一筆檢舉人。 |
 | `reports` | `id` | 檢舉時間、狀態、結果與內容，由必填的 `reporter_id` 指向檢舉人。 |
 | `admin_report` | `(admin_id, report_id)` | 管理員與檢舉案件的多對多關聯。每件檢舉至少有一名管理員。 |
-| `operate_records` | `id` | 記錄使用者、操作時間與 `log`。實作用可空的 `report_id` 查詢案件的操作紀錄。 |
-| `admin_operate_record` | `(admin_id, operate_record_id)` | 管理員與操作紀錄的多對多關聯。 |
+| `operate_records` | `id` | 記錄操作者 `user_id`、操作時間與 `log`。 `report_id` 有值時連到客服案件。 |
+| `admin_operate_record` | `(admin_id, operate_record_id)` | EER 的 `look` 多對多關聯，`viewed_at` 記錄該管理員最近一次查閱時間。 |
 
 ### 3.3 資料完整性
 
@@ -158,7 +158,7 @@ erDiagram
 
 | 模型 | 主要關聯與轉型 |
 | --- | --- |
-| `User` | `player()`、`admin()`、`merchantMember()`。錢包轉為兩位小數，密碼雜湊且在序列化時隱藏，註冊時間轉為日期時間。 |
+| `User` | `player()`、`admin()`、`merchantMember()` 取得角色，`operateRecords()` 連到操作紀錄。錢包轉為兩位小數，密碼雜湊且在序列化時隱藏，註冊時間轉為日期時間。 |
 | `Player` | `user()`、`library()`，另宣告 `sentFriendships()`、`receivedFriendships()`。 |
 | `Friend` | `requester()`、`receiver()` 連回玩家，`between()` 查詢兩位玩家之間的紀錄。 |
 | `Admin` | `user()` 連回帳號。 |
@@ -176,7 +176,7 @@ erDiagram
 | `Review` | `player()`、`game()`。 |
 | `Reporter` | `player()`、`merchantMember()` 連回來源，`reports()` 取得提交的案件，`role` 由來源外鍵推得。 |
 | `Report` | `reporter()`、`admin()`、`activity()` 分別連到檢舉人、處理人員與操作紀錄。 |
-| `OperateRecord` | `user()`，`admin()` 透過 `admin_operate_record` 取得管理員。 |
+| `OperateRecord` | `user()` 取得操作者，`viewers()` 查詢有實際查閱時間的管理員。 |
 
 `OrderItem`、`Media` 與 `Requirement` 使用複合主鍵。結帳新增 `OrderItem` 時會指定訂單內的明細序號。好友寫入以邀請者與接收者 ID 成對操作，沿用 `friend` 的複合主鍵。
 
@@ -256,6 +256,8 @@ sequenceDiagram
 | `POST /api/admin/session`、`DELETE /api/admin/session` | 以管理員電子郵件與密碼登入，或撤銷目前的登入憑證。 |
 | `GET /api/admin/reports`、`GET /api/admin/reports/{id}` | 管理員可查看案件及 `handlers` 清單。單筆詳情也包含操作紀錄。 |
 | `PATCH /api/admin/reports/{id}` | 管理員受理或結案。結案時須填寫處理結果。 |
+| `GET /api/admin/operate-records` | 啟用的管理員分頁查詢操作紀錄，支援 `scope=general`、`scope=report` 和 `user_id` 篩選。 |
+| `GET /api/admin/operate-records/{id}` | 啟用的管理員查詢單筆紀錄及查閱者，包含各管理員最近一次查閱時間。 |
 | `GET /api/admin/accounts`、`PATCH /api/admin/accounts/{id}` | 僅 `super_admin` 可查看一般管理員帳號，或變更其啟用狀態。 |
 
 - 遊戲、商家與玩家的列表都接受 `page` 與 `per_page`，預設每頁 10 筆，上限 100 筆。數字 ID 查無資料時，詳情端點回傳 404。
@@ -318,6 +320,14 @@ sequenceDiagram
 玩家與賣家提交檢舉時，後端依登入角色查找或建立 `Reporter`，再在同一筆交易建立 `Report`。同一帳號兼具玩家及商家成員身分時，兩種登入身分各自查詢自己的回報。前端使用的 `reporter_role` 由來源外鍵推得。
 
 實作來源：[ShopSessionController](backend/app/Http/Controllers/Api/ShopSessionController.php)、[EnsureAdminSession](backend/app/Http/Middleware/EnsureAdminSession.php)、[ReportController](backend/app/Http/Controllers/Api/ReportController.php)、[AdminAccountsController](backend/app/Http/Controllers/Api/AdminAccountsController.php)、[AdminSupportView](frontend/src/views/AdminSupportView.vue)。
+
+### 5.7 操作紀錄
+
+成功的玩家、賣家及管理員登入、結帳、商家新增或編輯遊戲、調整上下架，以及啟用或停用管理員，都會在原操作的交易內寫入一般紀錄，`report_id` 為空。客服案件的受理與結案由原本的案件關聯記錄。紀錄訊息只使用操作名稱及必要的資料 ID。
+
+管理員查詢操作紀錄清單、單筆紀錄或案件詳情時，後端只對回應中的操作紀錄更新 `viewed_at`。同一管理員重複查閱同一筆紀錄時，沿用原本的關聯列。案件操作紀錄的 `user_id` 指向執行操作的人。
+
+實作來源：[OperateRecordController](backend/app/Http/Controllers/Api/OperateRecordController.php)、[OperateRecord](backend/app/Models/OperateRecord.php)。
 
 ## 六、種子資料
 
@@ -454,5 +464,14 @@ ALTER TABLE public.admins
 ### 8.7 同步既有案件的處理關聯
 
 已執行過 `admin_report` migration 的資料庫需要用同一筆 SQL 交易，先補上未分派案件的管理員，再安裝延後檢查的約束觸發器及 `report_id` 索引。既有案件的狀態由原案件資料保存，管理員分派和操作紀錄分別由 `admin_report` 和 `operate_records` 記錄。
+
+### 8.8 同步管理員查閱時間
+
+既有 PostgreSQL 資料庫可執行下列 SQL。原有關聯的 `viewed_at` 為空，實際透過查閱 API 取得紀錄後才會填入時間。
+
+```sql
+ALTER TABLE public.admin_operate_record
+    ADD COLUMN IF NOT EXISTS viewed_at timestamp(0) without time zone;
+```
 
 環境變數與基本操作另見 [WorkSpace README](README.md)。

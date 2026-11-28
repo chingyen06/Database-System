@@ -34,6 +34,7 @@ class MerchantLaunchController extends Controller
         $game = DB::transaction(function () use ($request, $validated): Game {
             $game = $this->merchant($request, lock: true)->games()->create($this->gameFields($validated));
             $this->saveRelations($game, $validated);
+            $request->user()->operateRecords()->create(['log' => "新增遊戲 #{$game->id}。"]);
 
             return $game;
         }, 3);
@@ -48,6 +49,12 @@ class MerchantLaunchController extends Controller
             $validated = $this->validatedGame($request, editing: true);
             $game->update($this->gameFields($validated));
             $this->saveRelations($game, $validated);
+            $action = match (true) {
+                ! $game->wasChanged('is_listed') => '編輯遊戲',
+                $game->is_listed => '啟用遊戲上架',
+                default => '下架遊戲',
+            };
+            $request->user()->operateRecords()->create(['log' => "{$action} #{$game->id}。"]);
 
             return $game;
         }, 3);

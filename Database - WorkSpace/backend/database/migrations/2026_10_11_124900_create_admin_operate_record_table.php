@@ -26,6 +26,7 @@ return new class extends Migration
                 ->on('operate_records')
                 ->cascadeOnDelete();
 
+            $table->timestamp('viewed_at')->nullable();
             $table->primary(['admin_id', 'operate_record_id']);
         });
     }

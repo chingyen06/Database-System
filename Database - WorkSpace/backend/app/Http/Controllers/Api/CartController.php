@@ -111,6 +111,7 @@ class CartController extends Controller
             $user->update(['wallet' => bcsub($user->wallet, $total, 2)]);
             $library->games()->attach($gameIds);
             $cart->games()->detach($gameIds);
+            $user->operateRecords()->create(['log' => "完成結帳，訂單 #{$order->id}。"]);
 
             return new OrderResource($order->load('orderItems.game'));
         }, 3);

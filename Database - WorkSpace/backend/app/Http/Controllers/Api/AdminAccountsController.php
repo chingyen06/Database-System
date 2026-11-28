@@ -25,7 +25,7 @@ class AdminAccountsController extends Controller
         $request->validate(['is_active' => ['required', 'boolean']]);
         $isActive = $request->boolean('is_active');
 
-        DB::transaction(function () use ($id, $isActive): void {
+        DB::transaction(function () use ($request, $id, $isActive): void {
             $admin = Admin::query()
                 ->where('level', '<>', Admin::SUPER_ADMIN)
                 ->lockForUpdate()
@@ -36,6 +36,11 @@ class AdminAccountsController extends Controller
 
             if (! $isActive) {
                 $admin->user->tokens()->where('name', 'admin-support')->delete();
+            }
+
+            if ($admin->wasChanged('is_active')) {
+                $action = $isActive ? '啟用' : '停用';
+                $request->user()->operateRecords()->create(['log' => "{$action}管理員 #{$admin->user_id}。"]);
             }
         });
 
