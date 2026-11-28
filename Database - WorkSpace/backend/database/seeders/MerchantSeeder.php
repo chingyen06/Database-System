@@ -2,8 +2,11 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\Merchant;
+use App\Models\User;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 
 class MerchantSeeder extends Seeder
 {
@@ -14,11 +17,18 @@ class MerchantSeeder extends Seeder
     {
         $merchants = require '/var/www/seed-data/Merchants.php';
 
-        foreach ($merchants as $merchantData) {
-            Merchant::updateOrCreate(
-                ['name' => $merchantData['name']],
-                $merchantData
-            );
-        }
+        DB::transaction(function () use ($merchants): void {
+            foreach ($merchants as $merchantData) {
+                $merchant = Merchant::firstOrNew(['name' => $merchantData['name']]);
+                $merchant->fill(Arr::except($merchantData, ['manager_email']));
+                if ($merchant->manager_id === null) {
+                    $manager = User::where('email', $merchantData['manager_email'])->firstOrFail();
+                    $merchant->manager_id = $manager->id;
+                }
+                $merchant->save();
+            }
+
+            $this->call(MerchantMemberSeeder::class);
+        });
     }
 }

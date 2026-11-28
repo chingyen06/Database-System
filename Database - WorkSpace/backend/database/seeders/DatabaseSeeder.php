@@ -14,15 +14,14 @@ class DatabaseSeeder extends Seeder
         $this->call([
             CategorySeeder::class,
             TagSeeder::class,
+            UserSeeder::class,
             MerchantSeeder::class,
             GameSeeder::class,
             RequirementSeeder::class,
             MediaSeeder::class,
-            UserSeeder::class,
             PlayerSeeder::class,
             FriendSeeder::class,
             AdminSeeder::class,
-            MerchantMemberSeeder::class,
             CartSeeder::class,
             LibrarySeeder::class,
         ]);

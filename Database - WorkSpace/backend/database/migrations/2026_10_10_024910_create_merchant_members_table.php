@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
@@ -26,11 +26,21 @@ return new class extends Migration
                 ->on('merchants')
                 ->cascadeOnDelete();
 
+            $table->unique(['user_id', 'merchant_id']);
+
             $table->string('name');
             $table->timestamp('join_date');
             $table->string('level', 50);
 
             $table->timestamps();
+        });
+
+        Schema::table('merchants', function (Blueprint $table) {
+            $table->foreign(['manager_id', 'id'], 'merchants_manager_member_foreign')
+                ->references(['user_id', 'merchant_id'])
+                ->on('merchant_members')
+                ->deferrable()
+                ->initiallyImmediate(false);
         });
     }
 
@@ -39,6 +49,10 @@ return new class extends Migration
      */
     public function down(): void
     {
+        Schema::table('merchants', function (Blueprint $table) {
+            $table->dropForeign('merchants_manager_member_foreign');
+        });
+
         Schema::dropIfExists('merchant_members');
     }
 };

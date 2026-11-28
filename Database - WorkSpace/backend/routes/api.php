@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\GameController;
 use App\Http\Controllers\Api\LibraryController;
 use App\Http\Controllers\Api\MerchantController;
 use App\Http\Controllers\Api\MerchantLaunchController;
+use App\Http\Controllers\Api\MerchantManagerController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\PlayerController;
 use App\Http\Controllers\Api\RegisterController;
@@ -80,6 +81,8 @@ Route::middleware(['auth:sanctum', CheckAbilities::class.':shop'])->group(functi
 
 Route::middleware(['auth:sanctum', CheckAbilities::class.':merchant'])->group(function () {
     Route::delete('/merchant/session', [ShopSessionController::class, 'destroy']);
+    Route::get('/merchant/manager', [MerchantManagerController::class, 'show']);
+    Route::patch('/merchant/manager', [MerchantManagerController::class, 'update']);
     Route::get('/merchant/games', [MerchantLaunchController::class, 'index']);
     Route::post('/merchant/games', [MerchantLaunchController::class, 'store']);
     Route::patch('/merchant/games/{id}', [MerchantLaunchController::class, 'update'])->whereNumber('id');

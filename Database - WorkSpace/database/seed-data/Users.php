@@ -20,6 +20,30 @@ return[
         'register_date' => '2026-01-01 10:00:00',
     ],
     [
+        'email' => 'merchant2@example.com',
+        'wallet' => 0.00,
+        'password' => 'ForgeMerchant28!',
+        'register_date' => '2026-01-01 10:00:00',
+    ],
+    [
+        'email' => 'merchant3@example.com',
+        'wallet' => 0.00,
+        'password' => 'ForgeMerchant28!',
+        'register_date' => '2026-01-01 10:00:00',
+    ],
+    [
+        'email' => 'merchant4@example.com',
+        'wallet' => 0.00,
+        'password' => 'ForgeMerchant28!',
+        'register_date' => '2026-01-01 10:00:00',
+    ],
+    [
+        'email' => 'merchant5@example.com',
+        'wallet' => 0.00,
+        'password' => 'ForgeMerchant28!',
+        'register_date' => '2026-01-01 10:00:00',
+    ],
+    [
         'email' => 'friend1@example.com',
         'wallet' => 0.00,
         'password' => 'ForgePlay28!',

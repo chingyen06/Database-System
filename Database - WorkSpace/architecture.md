@@ -18,7 +18,7 @@ Forge 是國立臺北科技大學「資料庫系統」課程的團隊期末專�
 | 領域 | 實作現況 |
 | --- | --- |
 | 遊戲商城 | Vue 提供首頁、遊戲列表與遊戲詳情。Laravel 提供遊戲列表、精選、詳情、分類與標籤查詢。 |
-| 玩家與商家 | Laravel 提供玩家和商家的列表、搜尋及詳情查詢。遊戲頁可顯示關聯商家。Vue 尚未提供玩家或商家專頁。 |
+| 玩家與商家 | Laravel 提供玩家和商家的列表、搜尋及詳情查詢。每家商家由一位自家成員擔任主管，只有現任主管可交接。 |
 | 數位庫藏 | 每位玩家有一筆庫藏。登入後可查看自己的庫藏，並從好友清單開啟已接受邀請的好友庫藏。兩者都支援搜尋及分頁。 |
 | 交易 | 玩家登入後可加入或移除遊戲、使用錢包結帳，並查看自己的訂單。購買成功的遊戲會出現在遊戲庫。 |
 | 社群與管理 | 遊戲詳情可查看及管理評論。玩家可搜尋其他玩家、發送及回覆好友邀請。玩家與賣家可提交客服回報，管理員可查詢、受理及結案。 |
@@ -71,7 +71,8 @@ erDiagram
     users ||--o| merchant_members : "商家成員身分"
     users ||--o| admins : "管理員身分"
     users ||--o{ operate_records : "操作"
-    merchants ||--o{ merchant_members : "成員"
+    merchants ||--|{ merchant_members : "隸屬"
+    merchants |o--|| merchant_members : "主管"
     merchants |o--o{ games : "關聯商家"
     categories ||--o{ games : "主分類"
 
@@ -111,7 +112,7 @@ erDiagram
 | --- | --- | --- |
 | `users` | `id` | 帳號，包含唯一的 `email`、`password`、錢包餘額 `wallet` 和 `register_date`。 |
 | `players` | `user_id` | 外鍵指向 `users.id`，記錄玩家 `name`。 |
-| `merchants` | `id` | 商家名稱、描述、地區 `region`、成立日期 `found_date`。 |
+| `merchants` | `id` | 商家名稱、描述、地區 `region`、成立日期 `found_date`，及必填的主管 `manager_id`。 |
 | `merchant_members` | `user_id` | 帳號延伸身分，經 `merchant_id` 隸屬商家，記錄姓名、`join_date` 和 `level`。 |
 | `admins` | `user_id` | 對應 EER 的 `Admin` 子類。`user_id` 同時參照 `users.id`，記錄 `name`、`level`、啟用狀態 `is_active` 和建立、更新時間。登入資料存於 `users`。 |
 | `games` | `id` | 遊戲名稱、描述、發行日、版本、分級、更新時間與 `price`。每款遊戲屬於一個分類，可連結一個商家（`merchant_id` 可空）。 |
@@ -137,6 +138,7 @@ erDiagram
 
 ### 3.3 資料完整性
 
+- `merchants.manager_id` 唯一且必填。複合外鍵 `(manager_id, id)` 參照 `merchant_members(user_id, merchant_id)`，確保主管屬於同一家商家。外鍵預設於交易提交時檢查，建立商家與首位成員時須在同一筆交易完成。[商家 migration](backend/database/migrations/2026_10_10_024909_create_merchants_table.php)、[商家成員 migration](backend/database/migrations/2026_10_10_024910_create_merchant_members_table.php)。
 - `games.price` 是 `decimal(12,2)`，`games_price_nonnegative` 限制金額須大於或等於零。銷量由訂單明細的筆數算出，API 仍使用 `sell_num` 欄名。
 - `friend_no_self_reference_check` 要求 `requester_id` 與 `receiver_id` 不同。複合主鍵限制同方向的關聯只能出現一次。
 - `reports_reporter_role_check` 要求 `reporter_role = player` 時填 `player_id`，`reporter_role = merchant_member` 時填 `merchant_member_id`。另一個來源外鍵須為空。
@@ -157,7 +159,7 @@ erDiagram
 | `Player` | `user()`、`library()`，另宣告 `sentFriendships()`、`receivedFriendships()`。 |
 | `Friend` | `requester()`、`receiver()` 連回玩家，`between()` 查詢兩位玩家之間的紀錄。 |
 | `Admin` | `user()` 連回帳號。 |
-| `Merchant` | `games()` 透過 `games.merchant_id` 取得遊戲，`found_date` 轉為日期。 |
+| `Merchant` | `games()` 查詢遊戲，`members()` 查詢隸屬成員，`manager()` 取目前主管。 |
 | `MerchantMember` | `user()` 及 `merchant()`。 |
 | `Category` | `games()` 取得該分類下的遊戲。 |
 | `Tag` | `games()` 透過 `game_tag` 取得關聯遊戲。 |
@@ -230,6 +232,8 @@ sequenceDiagram
 | `GET /api/tags` | 標籤的 `id`、`name`，依名稱排序。 |
 | `GET /api/merchants` | 分頁商家列表。支援 `search` 以 `LIKE` 搜尋名稱，依 ID 排序。 |
 | `GET /api/merchants/{id}` | 單筆商家資料，包含 `games_count`。 |
+| `GET /api/merchant/manager` | 依賣家登入身分回傳自家主管、成員清單，以及呼叫者能否交接。 |
+| `PATCH /api/merchant/manager` | 現任主管提交 `manager_id`，把主管交給同一商家的成員。每次請求都以資料庫的現任主管判定。 |
 | `GET /api/players` | 分頁玩家列表。支援 `search` 以 `ILIKE` 搜尋名稱，依 `user_id` 排序。 |
 | `GET /api/players/{id}` | 以 `players.user_id` 查詢單筆玩家，回傳 `user_id` 和 `name`。 |
 | `GET /api/players/{id}/library` | 本人或已接受邀請的好友可查庫藏摘要，回傳 `player_id`、`player_name` 與 `games_count`。 |
@@ -311,10 +315,12 @@ sequenceDiagram
 
 `database/seed-data/` 的 PHP 陣列由 Laravel Seeder 載入。`DatabaseSeeder` 的執行順序如下。
 
-1. `CategorySeeder` → `TagSeeder` → `MerchantSeeder`
+1. `CategorySeeder` → `TagSeeder` → `UserSeeder` → `MerchantSeeder`（同一筆交易建立商家與其 `MerchantMemberSeeder` 成員）
 2. `GameSeeder` → `RequirementSeeder` → `MediaSeeder`
-3. `UserSeeder` → `PlayerSeeder` → `AdminSeeder` → `MerchantMemberSeeder`
+3. `PlayerSeeder` → `FriendSeeder` → `AdminSeeder`
 4. `CartSeeder` → `LibrarySeeder`
+
+`Merchants.php` 的 `manager_email` 指定各範例商家的首位主管，對應的帳號和成員分別由 `Users.php` 和 `MerchantMembers.php` 提供。商家播種只在建立商家時指定首位主管。已建立的商家以目前資料庫中的主管為準。
 
 `GameSeeder` 依遊戲名稱新增或更新資料，同步標籤，並依差異新增或刪除語言、平台。規格與媒體 Seeder 會在交易中刪除受影響遊戲的既有資料，再寫入範例資料。重跑 Seeder 可能改寫資料。
 
@@ -428,5 +434,9 @@ docker compose exec backend php artisan migrate:status
 ALTER TABLE public.admins
     ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true;
 ```
+
+### 8.5 同步既有商家的主管關聯
+
+新資料庫由原有的兩支商家 migration 建立主管外鍵。已跑過這兩支 migration 的資料庫可用一筆 SQL 交易同步。先新增可空的 `merchants.manager_id`，為各商家補上一位現有成員或相符的範例成員，再設定欄位必填與唯一，以及對 `merchant_members(user_id, merchant_id)` 的複合外鍵。交易提交時會核對主管是否屬於同一家商家。
 
 環境變數與基本操作另見 [WorkSpace README](README.md)。
