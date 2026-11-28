@@ -73,7 +73,7 @@ erDiagram
     users ||--o{ operate_records : "操作"
     merchants ||--|{ merchant_members : "隸屬"
     merchants |o--|| merchant_members : "主管"
-    merchants |o--o{ games : "關聯商家"
+    merchants ||--o{ games : "發行"
     categories ||--o{ games : "主分類"
 
     games ||--o{ game_tag : "標籤關聯"
@@ -116,7 +116,7 @@ erDiagram
 | `merchants` | `id` | 商家名稱、描述、地區 `region`、成立日期 `found_date`，及必填的主管 `manager_id`。 |
 | `merchant_members` | `user_id` | 帳號延伸身分，經 `merchant_id` 隸屬商家，記錄姓名、`join_date` 和 `level`。 |
 | `admins` | `user_id` | 對應 EER 的 `Admin` 子類。`user_id` 同時參照 `users.id`，記錄 `name`、`level`、啟用狀態 `is_active` 和建立、更新時間。登入資料存於 `users`。 |
-| `games` | `id` | 遊戲名稱、描述、發行日、版本、分級、更新時間與 `price`。每款遊戲屬於一個分類，可連結一個商家（`merchant_id` 可空）。 |
+| `games` | `id` | 遊戲名稱、描述、發行日、版本、分級、更新時間與 `price`。每款遊戲屬於一個分類，由 `merchant_id` 指定唯一的發行商。 |
 | `categories` | `id` | 遊戲主分類，名稱唯一。 |
 | `tags` | `id` | 標籤字典，名稱唯一。 |
 | `game_tag` | `(game_id, tag_id)` | 遊戲與標籤的多對多關聯。 |
@@ -142,6 +142,7 @@ erDiagram
 
 - `merchants.manager_id` 唯一且必填。複合外鍵 `(manager_id, id)` 參照 `merchant_members(user_id, merchant_id)`，確保主管屬於同一家商家。外鍵預設於交易提交時檢查，建立商家與首位成員時須在同一筆交易完成。[商家 migration](backend/database/migrations/2026_10_10_024909_create_merchants_table.php)、[商家成員 migration](backend/database/migrations/2026_10_10_024910_create_merchant_members_table.php)。
 - `games.price` 是 `decimal(12,2)`，`games_price_nonnegative` 限制金額須大於或等於零。銷量由訂單明細的筆數算出，API 仍使用 `sell_num` 欄名。
+- EER 的 `issued_by` 由必填的 `games.merchant_id` 參照 `merchants.id`，發行商仍有遊戲時，外鍵會限制刪除。賣家新增遊戲由登入的商家身分決定發行商。[遊戲 migration](backend/database/migrations/2026_10_10_070626_create_games_table.php)。
 - `friend_no_self_reference_check` 要求 `requester_id` 與 `receiver_id` 不同。複合主鍵限制同方向的關聯只能出現一次。
 - `reporters_source_check` 要求檢舉人恰好參照一種身分，兩個來源外鍵各自具有唯一限制。`reports.reporter_id` 對應 EER 的 `propose` 1:N 關係，一位檢舉人可以提交多筆檢舉。[Reporter／Report migration](backend/database/migrations/2026_10_11_115014_create_reports_table.php)。
 - `admin_report` 對應 EER 的 `handle` 多對多關係。建立案件、移除或轉移處理關聯時，PostgreSQL 會在交易提交時檢查受影響的案件至少還有一位管理員。[Admin／Report migration](backend/database/migrations/2026_10_11_121456_create_admin_report_table.php)。
@@ -263,7 +264,7 @@ sequenceDiagram
 - 遊戲、商家與玩家的列表都接受 `page` 與 `per_page`，預設每頁 10 筆，上限 100 筆。數字 ID 查無資料時，詳情端點回傳 404。
 - 遊戲列表的條件參數為 `search`、`category_id`、`tag_id`、`min_price`、`max_price`、`exclude_free`、`language`、`platform`、`merchant_id` 和 `sort`。語言與平台以資料庫欄位值比對，例如 `Traditional_Chinese` 和 `windows`。
 - 遊戲排序預設為 `latest`，控制器也有 `oldest`、`price_asc`、`price_desc`、`popular` 的分支。現有 `in:` 驗證規則在逗號後保留空白，前端送出的後四種值會被判為無效（422）。[Laravel 規則參數解析](https://github.com/laravel/framework/blob/v13.32.0/src/Illuminate/Validation/ValidationRuleParser.php#L290-L292)
-- `GameResource` 將 `order_items_count` 輸出為 `sell_num`，並回傳分類、標籤、媒體和可空的商家資訊。`MerchantResource` 包含名稱、描述、地區、成立日期及查出的遊戲數量。
+- `GameResource` 將 `order_items_count` 輸出為 `sell_num`，並回傳已載入的分類、標籤、媒體和發行商。`MerchantResource` 包含名稱、描述、地區、成立日期及查出的遊戲數量。
 
 查詢來源：[API 路由](backend/routes/api.php)、[API 控制器](backend/app/Http/Controllers/Api)、[JSON Resource](backend/app/Http/Resources)、[前端遊戲資料存取](frontend/src/api/GameRepository.js)、[Pinia store](frontend/src/stores/gameStore.js)。
 
@@ -340,13 +341,12 @@ sequenceDiagram
 
 `Merchants.php` 的 `manager_email` 指定各範例商家的首位主管，對應的帳號和成員分別由 `Users.php` 和 `MerchantMembers.php` 提供。商家播種只在建立商家時指定首位主管。已建立的商家以目前資料庫中的主管為準。
 
-`GameSeeder` 依遊戲名稱新增或更新資料，同步標籤，並依差異新增或刪除語言、平台。規格與媒體 Seeder 會在交易中刪除受影響遊戲的既有資料，再寫入範例資料。重跑 Seeder 可能改寫資料。
+`GameSeeder` 依遊戲名稱新增或更新資料，並用 `Games.php` 的 `merchant` 名稱查找發行商。已有唯一且缺少發行商的範例遊戲會沿用原 ID 補上關聯。遇到同名多筆，或既有遊戲隸屬不同商家時，這次播種會回復整筆交易。標籤、語言與平台仍由範例資料同步。規格與媒體 Seeder 會在交易中刪除受影響遊戲的既有資料，再寫入範例資料。
 
 `PlayerSeeder` 新增玩家時，PostgreSQL 會自動建立空購物車與空庫藏。`CartSeeder` 和 `LibrarySeeder` 仍可依範例名單執行。交易示範可使用 [Users.php](database/seed-data/Users.php) 與 [Players.php](database/seed-data/Players.php) 中對應的範例帳號。重跑 `UserSeeder` 會將範例帳號的錢包重設為種子值。
 
 | 現況 | 影響 |
 | --- | --- |
-| `GameSeeder` 未填入 `merchant_id`。 | 全新種入的遊戲可以沒有關聯商家。 |
 | `OrderSeeder` 與 `Orders.php` 已存在，預設 `DatabaseSeeder` 未呼叫 `OrderSeeder`。 | 預設播種不會新增範例訂單。新資料庫在沒有訂單明細時，遊戲的 `sell_num` 為 0。個別重跑 `OrderSeeder` 會新增訂單。 |
 
 資料來源：[Seeder 執行入口](backend/database/seeders/DatabaseSeeder.php)、[種子資料目錄](database/seed-data)。
@@ -472,6 +472,14 @@ ALTER TABLE public.admins
 ```sql
 ALTER TABLE public.admin_operate_record
     ADD COLUMN IF NOT EXISTS viewed_at timestamp(0) without time zone;
+```
+
+### 8.9 同步既有遊戲的發行商
+
+已執行過遊戲 migration 的資料庫，先依實際發行商補齊缺少的 `merchant_id`。範例遊戲可使用更新後的 `GameSeeder` 補上對應。確認每款遊戲都已有發行商後，再用 SQL 套用必填限制。
+
+```sql
+ALTER TABLE public.games ALTER COLUMN merchant_id SET NOT NULL;
 ```
 
 環境變數與基本操作另見 [WorkSpace README](README.md)。
