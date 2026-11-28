@@ -2,8 +2,8 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -12,23 +12,29 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('reports', function (Blueprint $table) {
+        Schema::create('reporters', function (Blueprint $table) {
             $table->id();
 
-            $table->unsignedBigInteger('player_id')->nullable();
-            $table->unsignedBigInteger('merchant_member_id')->nullable();
-
-            $table->foreign('player_id')
-                ->references('user_id')
-                ->on('players')
+            $table->foreignId('player_id')->nullable()->unique()
+                ->constrained('players', 'user_id')
                 ->restrictOnDelete();
 
-            $table->foreign('merchant_member_id')
-                ->references('user_id')
-                ->on('merchant_members')
+            $table->foreignId('merchant_member_id')->nullable()->unique()
+                ->constrained('merchant_members', 'user_id')
                 ->restrictOnDelete();
 
-            $table->string('reporter_role', 30);
+            $table->timestamps();
+        });
+
+        DB::statement('
+            ALTER TABLE reporters
+            ADD CONSTRAINT reporters_source_check
+            CHECK ((player_id IS NOT NULL) <> (merchant_member_id IS NOT NULL))
+        ');
+
+        Schema::create('reports', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('reporter_id')->index()->constrained('reporters')->restrictOnDelete();
             $table->timestamp('datetime')->useCurrent();
             $table->string('status', 50);
             $table->text('result')->nullable();
@@ -37,23 +43,6 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        DB::statement("
-            ALTER TABLE reports
-            ADD CONSTRAINT reports_reporter_role_check
-            CHECK (
-                (
-                    reporter_role = 'player'
-                    AND player_id IS NOT NULL
-                    AND merchant_member_id IS NULL
-                )
-                OR
-                (
-                    reporter_role = 'merchant_member'
-                    AND merchant_member_id IS NOT NULL
-                    AND player_id IS NULL
-                )
-            )
-        ");
     }
 
     /**
@@ -62,5 +51,6 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('reports');
+        Schema::dropIfExists('reporters');
     }
 };

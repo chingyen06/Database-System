@@ -16,9 +16,6 @@ class Report extends Model
     public const RESOLVED = 'resolved';
 
     protected $fillable = [
-        'player_id',
-        'merchant_member_id',
-        'reporter_role',
         'datetime',
         'status',
         'result',
@@ -29,27 +26,9 @@ class Report extends Model
         'datetime' => 'datetime',
     ];
 
-    public function player(): BelongsTo
+    public function reporter(): BelongsTo
     {
-        return $this->belongsTo(Player::class, 'player_id', 'user_id');
-    }
-
-    public function merchantMember(): BelongsTo
-    {
-        return $this->belongsTo(
-            MerchantMember::class,
-            'merchant_member_id',
-            'user_id'
-        );
-    }
-
-    public function getReporterAttribute()
-    {
-        return match ($this->reporter_role) {
-            'player' => $this->player,
-            'merchant_member' => $this->merchantMember,
-            default => null,
-        };
+        return $this->belongsTo(Reporter::class);
     }
 
     public function admin(): BelongsToMany

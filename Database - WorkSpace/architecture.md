@@ -61,7 +61,7 @@ flowchart LR
 
 ## 三、資料庫結構
 
-目前有 **30 個 migration 檔案**，共定義 **25 張業務資料表**和 **6 張 Laravel／Sanctum 支援表**。支援表為 `cache`、`cache_locks`、`jobs`、`job_batches`、`failed_jobs` 和 `personal_access_tokens`。Laravel 執行遷移時另會建立 `migrations` 表。
+目前有 **30 個 migration 檔案**，共定義 **26 張業務資料表**和 **6 張 Laravel／Sanctum 支援表**。支援表為 `cache`、`cache_locks`、`jobs`、`job_batches`、`failed_jobs` 和 `personal_access_tokens`。Laravel 執行遷移時另會建立 `migrations` 表。
 
 ### 3.1 實體關係圖
 
@@ -98,8 +98,9 @@ erDiagram
     players ||--o{ friend : "發送"
     players ||--o{ friend : "接收"
 
-    players |o--o{ reports : "玩家檢舉"
-    merchant_members |o--o{ reports : "商家成員檢舉"
+    players |o--o| reporters : "玩家來源"
+    merchant_members |o--o| reporters : "商家成員來源"
+    reporters ||--o{ reports : "提交檢舉"
     admins ||--o{ admin_report : "分派"
     reports ||--o{ admin_report : "處理案件"
     admins ||--o{ admin_operate_record : "稽核關聯"
@@ -131,7 +132,8 @@ erDiagram
 | `library_game` | `(player_id, game_id)` | 庫藏收錄的遊戲，`player_id` 參照 `libraries.player_id`。 |
 | `reviews` | `id` | 連結玩家與遊戲，記錄評論內容和時間。 |
 | `friend` | `(requester_id, receiver_id)` | 兩個欄位都參照 `players.user_id`。單向紀錄表示待接受邀請，正反兩筆紀錄表示已成為好友。 |
-| `reports` | `id` | 檢舉來源、時間、狀態、結果與內容。來源包含 `reporter_role` 和兩個可空的來源外鍵。 |
+| `reporters` | `id` | 檢舉人的身分，`player_id` 和 `merchant_member_id` 恰好填其中一欄，各來源可對應一筆檢舉人。 |
+| `reports` | `id` | 檢舉時間、狀態、結果與內容，由必填的 `reporter_id` 指向檢舉人。 |
 | `admin_report` | `(admin_id, report_id)` | 管理員與檢舉案件的多對多關聯。 |
 | `operate_records` | `id` | 記錄使用者、操作時間與 `log`。實作用可空的 `report_id` 查詢案件的操作紀錄。 |
 | `admin_operate_record` | `(admin_id, operate_record_id)` | 管理員與操作紀錄的多對多關聯。 |
@@ -141,7 +143,7 @@ erDiagram
 - `merchants.manager_id` 唯一且必填。複合外鍵 `(manager_id, id)` 參照 `merchant_members(user_id, merchant_id)`，確保主管屬於同一家商家。外鍵預設於交易提交時檢查，建立商家與首位成員時須在同一筆交易完成。[商家 migration](backend/database/migrations/2026_10_10_024909_create_merchants_table.php)、[商家成員 migration](backend/database/migrations/2026_10_10_024910_create_merchant_members_table.php)。
 - `games.price` 是 `decimal(12,2)`，`games_price_nonnegative` 限制金額須大於或等於零。銷量由訂單明細的筆數算出，API 仍使用 `sell_num` 欄名。
 - `friend_no_self_reference_check` 要求 `requester_id` 與 `receiver_id` 不同。複合主鍵限制同方向的關聯只能出現一次。
-- `reports_reporter_role_check` 要求 `reporter_role = player` 時填 `player_id`，`reporter_role = merchant_member` 時填 `merchant_member_id`。另一個來源外鍵須為空。
+- `reporters_source_check` 要求檢舉人恰好參照一種身分，兩個來源外鍵各自具有唯一限制。`reports.reporter_id` 對應 EER 的 `propose` 1:N 關係，一位檢舉人可以提交多筆檢舉。[Reporter／Report migration](backend/database/migrations/2026_10_11_115014_create_reports_table.php)。
 - 遊戲仍被訂單明細引用時，外鍵限制刪除該遊戲。分類或商家仍被遊戲引用時，同樣限制刪除。檢舉及操作紀錄也會限制刪除其來源身分或帳號。
 - 級聯刪除用於角色資料、購物車、庫藏和多張明細／關聯表。能否刪除父列仍取決於其他表上的限制外鍵。
 - PostgreSQL 在新增玩家的同一交易內建立空庫藏。`players.user_id` 也透過延後至交易提交時檢查的外鍵參照 `libraries.player_id`，確保每位玩家都有庫藏。遷移會為既有玩家補建缺少的庫藏。[Library migration](backend/database/migrations/2026_11_14_024703_ensure_each_player_has_a_library.php)、[PostgreSQL 外鍵約束](https://www.postgresql.org/docs/18/sql-createtable.html#SQL-CREATETABLE-PARMS-DEFERRABLE)
@@ -171,7 +173,8 @@ erDiagram
 | `Requirement` | `game()`，`others` 轉為陣列。 |
 | `Media` | `game()`。 |
 | `Review` | `player()`、`game()`。 |
-| `Report` | `player()`、`merchantMember()`、`admin()`、`activity()`，`reporter` 存取器依 `reporter_role` 取回來源。 |
+| `Reporter` | `player()`、`merchantMember()` 連回來源，`reports()` 取得提交的案件，`role` 由來源外鍵推得。 |
+| `Report` | `reporter()`、`admin()`、`activity()` 分別連到檢舉人、處理人員與操作紀錄。 |
 | `OperateRecord` | `user()`，`admin()` 透過 `admin_operate_record` 取得管理員。 |
 
 `OrderItem`、`Media` 與 `Requirement` 使用複合主鍵。結帳新增 `OrderItem` 時會指定訂單內的明細序號。好友寫入以邀請者與接收者 ID 成對操作，沿用 `friend` 的複合主鍵。
@@ -309,6 +312,8 @@ sequenceDiagram
 
 案件依序從待處理、處理中到已結案。後端在同一筆交易寫入案件狀態、管理員與案件的關聯，以及該次操作紀錄。玩家和賣家可在客服中心查看自己案件的結果。
 
+玩家與賣家提交檢舉時，後端依登入角色查找或建立 `Reporter`，再在同一筆交易建立 `Report`。同一帳號兼具玩家及商家成員身分時，兩種登入身分各自查詢自己的回報。前端使用的 `reporter_role` 由來源外鍵推得。
+
 實作來源：[ShopSessionController](backend/app/Http/Controllers/Api/ShopSessionController.php)、[EnsureAdminSession](backend/app/Http/Middleware/EnsureAdminSession.php)、[ReportController](backend/app/Http/Controllers/Api/ReportController.php)、[AdminAccountsController](backend/app/Http/Controllers/Api/AdminAccountsController.php)、[AdminSupportView](frontend/src/views/AdminSupportView.vue)。
 
 ## 六、種子資料
@@ -438,5 +443,9 @@ ALTER TABLE public.admins
 ### 8.5 同步既有商家的主管關聯
 
 新資料庫由原有的兩支商家 migration 建立主管外鍵。已跑過這兩支 migration 的資料庫可用一筆 SQL 交易同步。先新增可空的 `merchants.manager_id`，為各商家補上一位現有成員或相符的範例成員，再設定欄位必填與唯一，以及對 `merchant_members(user_id, merchant_id)` 的複合外鍵。交易提交時會核對主管是否屬於同一家商家。
+
+### 8.6 同步既有檢舉來源
+
+新資料庫由原有的檢舉 migration 建立 `reporters` 和 `reports`。已執行過該 migration 的資料庫須先用 SQL 依舊案件的玩家或商家成員身分建立檢舉人，填回各案件的 `reporter_id`，驗證來源都能對應後再加上必填、外鍵和索引，最後移除案件表中的舊來源欄位。原案件 ID 繼續供管理員處理關聯和操作紀錄使用。
 
 環境變數與基本操作另見 [WorkSpace README](README.md)。

@@ -14,7 +14,7 @@ class ReportResource extends JsonResource
             'datetime' => $this->datetime,
             'updated_at' => $this->updated_at,
             'status' => $this->status,
-            'reporter_role' => $this->reporter_role,
+            'reporter_role' => $this->reporter->role,
             'content' => $this->content,
             'result' => $this->result,
             'activity' => $this->whenLoaded('activity', fn () => $this->activity->map(fn ($record) => [

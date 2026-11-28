@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\ReportResource;
 use App\Models\Admin;
 use App\Models\Report;
+use App\Models\Reporter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -18,23 +19,31 @@ class ReportController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         $request->validate(['page' => ['sometimes', 'integer', 'min:1']]);
+        $identity = $this->reporterIdentity($request);
 
         return ReportResource::collection(
-            Report::query()->where($this->reporter($request))->latest('id')->paginate(10)
+            Report::query()
+                ->with('reporter')
+                ->whereHas('reporter', fn ($query) => $query->where($identity))
+                ->latest('id')
+                ->paginate(10)
         );
     }
 
     public function store(Request $request): JsonResponse
     {
-        $reporter = $this->reporter($request);
+        $identity = $this->reporterIdentity($request);
         $validated = $request->validate(['content' => ['required', 'string', 'max:4000']]);
 
-        $report = Report::create([
-            ...$reporter,
-            'content' => $validated['content'],
-            'status' => Report::PENDING,
-            'datetime' => now(),
-        ]);
+        $report = DB::transaction(function () use ($identity, $validated): Report {
+            $reporter = Reporter::firstOrCreate($identity);
+
+            return $reporter->reports()->create([
+                'content' => $validated['content'],
+                'status' => Report::PENDING,
+                'datetime' => now(),
+            ])->setRelation('reporter', $reporter);
+        }, 3);
 
         return (new ReportResource($report))->response()->setStatusCode(201);
     }
@@ -49,14 +58,15 @@ class ReportController extends Controller
         $admin = $request->attributes->get(Admin::class);
 
         return ReportResource::collection(
-            Report::query()->when(isset($validated['status']), fn ($query) => $query->where('status', $validated['status']))
+            Report::query()->with('reporter')
+                ->when(isset($validated['status']), fn ($query) => $query->where('status', $validated['status']))
                 ->latest('id')->paginate(10)
         )->additional(['meta' => ['can_manage_admins' => $admin->level === Admin::SUPER_ADMIN]]);
     }
 
     public function adminShow(int $id): ReportResource
     {
-        return new ReportResource(Report::query()->with('activity')->findOrFail($id));
+        return new ReportResource(Report::query()->with(['reporter', 'activity'])->findOrFail($id));
     }
 
     public function adminUpdate(Request $request, int $id): ReportResource
@@ -94,21 +104,21 @@ class ReportController extends Controller
             return $report;
         }, 3);
 
-        return new ReportResource($report->load('activity'));
+        return new ReportResource($report->load(['reporter', 'activity']));
     }
 
-    private function reporter(Request $request): array
+    private function reporterIdentity(Request $request): array
     {
         $user = $request->user();
         $token = $user->currentAccessToken();
         abort_unless($token instanceof PersonalAccessToken, 403, '請先登入玩家或賣家帳號。');
 
         if ($token->can('shop') && $user->player()->exists()) {
-            return ['reporter_role' => 'player', 'player_id' => $user->id];
+            return ['player_id' => $user->id];
         }
 
         abort_unless($token->can('merchant') && $user->merchantMember()->exists(), 403, '此帳號無法提交回報。');
 
-        return ['reporter_role' => 'merchant_member', 'merchant_member_id' => $user->id];
+        return ['merchant_member_id' => $user->id];
     }
 }
