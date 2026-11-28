@@ -36,13 +36,24 @@ class ReportController extends Controller
         $validated = $request->validate(['content' => ['required', 'string', 'max:4000']]);
 
         $report = DB::transaction(function () use ($identity, $validated): Report {
+            $initialHandler = Admin::query()
+                ->where('is_active', true)
+                ->orderBy('user_id')
+                ->sharedLock()
+                ->first();
+            abort_unless($initialHandler !== null, 503, '目前沒有可分派的管理員，請稍後再試。');
+
             $reporter = Reporter::firstOrCreate($identity);
 
-            return $reporter->reports()->create([
+            $report = $reporter->reports()->create([
                 'content' => $validated['content'],
                 'status' => Report::PENDING,
                 'datetime' => now(),
             ])->setRelation('reporter', $reporter);
+
+            $report->admin()->attach($initialHandler->user_id);
+
+            return $report;
         }, 3);
 
         return (new ReportResource($report))->response()->setStatusCode(201);
@@ -58,7 +69,7 @@ class ReportController extends Controller
         $admin = $request->attributes->get(Admin::class);
 
         return ReportResource::collection(
-            Report::query()->with('reporter')
+            Report::query()->with(['reporter', 'admin:user_id,name'])
                 ->when(isset($validated['status']), fn ($query) => $query->where('status', $validated['status']))
                 ->latest('id')->paginate(10)
         )->additional(['meta' => ['can_manage_admins' => $admin->level === Admin::SUPER_ADMIN]]);
@@ -66,7 +77,7 @@ class ReportController extends Controller
 
     public function adminShow(int $id): ReportResource
     {
-        return new ReportResource(Report::query()->with(['reporter', 'activity'])->findOrFail($id));
+        return new ReportResource(Report::query()->with(['reporter', 'admin:user_id,name', 'activity'])->findOrFail($id));
     }
 
     public function adminUpdate(Request $request, int $id): ReportResource
@@ -104,7 +115,7 @@ class ReportController extends Controller
             return $report;
         }, 3);
 
-        return new ReportResource($report->load(['reporter', 'activity']));
+        return new ReportResource($report->load(['reporter', 'admin:user_id,name', 'activity']));
     }
 
     private function reporterIdentity(Request $request): array

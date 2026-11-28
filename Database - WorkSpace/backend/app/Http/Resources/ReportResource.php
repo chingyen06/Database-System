@@ -17,6 +17,7 @@ class ReportResource extends JsonResource
             'reporter_role' => $this->reporter->role,
             'content' => $this->content,
             'result' => $this->result,
+            'handlers' => $this->whenLoaded('admin', fn () => $this->admin->map(fn ($admin) => $admin->only(['user_id', 'name']))),
             'activity' => $this->whenLoaded('activity', fn () => $this->activity->map(fn ($record) => [
                 'id' => $record->id,
                 'datetime' => $record->datetime,

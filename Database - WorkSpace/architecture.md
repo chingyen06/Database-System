@@ -102,7 +102,7 @@ erDiagram
     merchant_members |o--o| reporters : "商家成員來源"
     reporters ||--o{ reports : "提交檢舉"
     admins ||--o{ admin_report : "分派"
-    reports ||--o{ admin_report : "處理案件"
+    reports ||--|{ admin_report : "處理案件"
     admins ||--o{ admin_operate_record : "稽核關聯"
     operate_records ||--o{ admin_operate_record : "關聯紀錄"
 ```
@@ -134,7 +134,7 @@ erDiagram
 | `friend` | `(requester_id, receiver_id)` | 兩個欄位都參照 `players.user_id`。單向紀錄表示待接受邀請，正反兩筆紀錄表示已成為好友。 |
 | `reporters` | `id` | 檢舉人的身分，`player_id` 和 `merchant_member_id` 恰好填其中一欄，各來源可對應一筆檢舉人。 |
 | `reports` | `id` | 檢舉時間、狀態、結果與內容，由必填的 `reporter_id` 指向檢舉人。 |
-| `admin_report` | `(admin_id, report_id)` | 管理員與檢舉案件的多對多關聯。 |
+| `admin_report` | `(admin_id, report_id)` | 管理員與檢舉案件的多對多關聯。每件檢舉至少有一名管理員。 |
 | `operate_records` | `id` | 記錄使用者、操作時間與 `log`。實作用可空的 `report_id` 查詢案件的操作紀錄。 |
 | `admin_operate_record` | `(admin_id, operate_record_id)` | 管理員與操作紀錄的多對多關聯。 |
 
@@ -144,6 +144,7 @@ erDiagram
 - `games.price` 是 `decimal(12,2)`，`games_price_nonnegative` 限制金額須大於或等於零。銷量由訂單明細的筆數算出，API 仍使用 `sell_num` 欄名。
 - `friend_no_self_reference_check` 要求 `requester_id` 與 `receiver_id` 不同。複合主鍵限制同方向的關聯只能出現一次。
 - `reporters_source_check` 要求檢舉人恰好參照一種身分，兩個來源外鍵各自具有唯一限制。`reports.reporter_id` 對應 EER 的 `propose` 1:N 關係，一位檢舉人可以提交多筆檢舉。[Reporter／Report migration](backend/database/migrations/2026_10_11_115014_create_reports_table.php)。
+- `admin_report` 對應 EER 的 `handle` 多對多關係。建立案件、移除或轉移處理關聯時，PostgreSQL 會在交易提交時檢查受影響的案件至少還有一位管理員。[Admin／Report migration](backend/database/migrations/2026_10_11_121456_create_admin_report_table.php)。
 - 遊戲仍被訂單明細引用時，外鍵限制刪除該遊戲。分類或商家仍被遊戲引用時，同樣限制刪除。檢舉及操作紀錄也會限制刪除其來源身分或帳號。
 - 級聯刪除用於角色資料、購物車、庫藏和多張明細／關聯表。能否刪除父列仍取決於其他表上的限制外鍵。
 - PostgreSQL 在新增玩家的同一交易內建立空庫藏。`players.user_id` 也透過延後至交易提交時檢查的外鍵參照 `libraries.player_id`，確保每位玩家都有庫藏。遷移會為既有玩家補建缺少的庫藏。[Library migration](backend/database/migrations/2026_11_14_024703_ensure_each_player_has_a_library.php)、[PostgreSQL 外鍵約束](https://www.postgresql.org/docs/18/sql-createtable.html#SQL-CREATETABLE-PARMS-DEFERRABLE)
@@ -253,7 +254,7 @@ sequenceDiagram
 | `GET /api/orders/{id}` | 查詢自己的單筆訂單，查無或屬於其他玩家時回傳 404。 |
 | `GET /api/support/reports`、`POST /api/support/reports` | 玩家或賣家查詢自己的回報，或提交新的回報。 |
 | `POST /api/admin/session`、`DELETE /api/admin/session` | 以管理員電子郵件與密碼登入，或撤銷目前的登入憑證。 |
-| `GET /api/admin/reports`、`GET /api/admin/reports/{id}` | 管理員篩選案件清單、查詢單筆案件及其操作紀錄。 |
+| `GET /api/admin/reports`、`GET /api/admin/reports/{id}` | 管理員可查看案件及 `handlers` 清單。單筆詳情也包含操作紀錄。 |
 | `PATCH /api/admin/reports/{id}` | 管理員受理或結案。結案時須填寫處理結果。 |
 | `GET /api/admin/accounts`、`PATCH /api/admin/accounts/{id}` | 僅 `super_admin` 可查看一般管理員帳號，或變更其啟用狀態。 |
 
@@ -310,7 +311,9 @@ sequenceDiagram
 
 `super_admin` 可以在管理後台啟用或停用一般管理員。停用也會撤銷該管理員的後台憑證。
 
-案件依序從待處理、處理中到已結案。後端在同一筆交易寫入案件狀態、管理員與案件的關聯，以及該次操作紀錄。玩家和賣家可在客服中心查看自己案件的結果。
+檢舉送出時，後端在同一筆交易建立案件並分派給 `user_id` 最小的啟用管理員。沒有啟用管理員時回傳 `503`，整筆提交不成立。
+
+案件依序從待處理、處理中到已結案。啟用的管理員可以協同處理。受理或結案時，後端在同一筆交易更新案件狀態、把該管理員加入處理關聯，並寫入操作紀錄。玩家和賣家可在客服中心查看自己案件的結果。
 
 玩家與賣家提交檢舉時，後端依登入角色查找或建立 `Reporter`，再在同一筆交易建立 `Report`。同一帳號兼具玩家及商家成員身分時，兩種登入身分各自查詢自己的回報。前端使用的 `reporter_role` 由來源外鍵推得。
 
@@ -447,5 +450,9 @@ ALTER TABLE public.admins
 ### 8.6 同步既有檢舉來源
 
 新資料庫由原有的檢舉 migration 建立 `reporters` 和 `reports`。已執行過該 migration 的資料庫須先用 SQL 依舊案件的玩家或商家成員身分建立檢舉人，填回各案件的 `reporter_id`，驗證來源都能對應後再加上必填、外鍵和索引，最後移除案件表中的舊來源欄位。原案件 ID 繼續供管理員處理關聯和操作紀錄使用。
+
+### 8.7 同步既有案件的處理關聯
+
+已執行過 `admin_report` migration 的資料庫需要用同一筆 SQL 交易，先補上未分派案件的管理員，再安裝延後檢查的約束觸發器及 `report_id` 索引。既有案件的狀態由原案件資料保存，管理員分派和操作紀錄分別由 `admin_report` 和 `operate_records` 記錄。
 
 環境變數與基本操作另見 [WorkSpace README](README.md)。
