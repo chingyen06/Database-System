@@ -15,7 +15,7 @@ const SORT_OPTIONS = [
   ['price_desc', '最高價格'],
 ]
 
-const PRICE_STEPS = [0, 100, 300, 500, 1000, 2000]
+const PRICE_STEPS = [0, 100, 150, 300, 500, 1000, 2000]
 const PLATFORMS = ['windows', 'macOS', 'linux']
 const merchants = ref([])
 
@@ -42,9 +42,11 @@ const priceStep = computed(() => {
   const index = PRICE_STEPS.indexOf(Number(filters.value.maxPrice))
   return filters.value.maxPrice === '' || index < 0 ? PRICE_STEPS.length : index
 })
-const priceText = computed(() =>
-  filters.value.maxPrice === '' ? '任何價格' : `NT$ ${filters.value.maxPrice} 以下`,
-)
+const freeOnly = computed(() => filters.value.maxPrice !== '' && Number(filters.value.maxPrice) === 0)
+const priceText = computed(() => {
+  if (freeOnly.value) return '免費遊玩'
+  return filters.value.maxPrice === '' ? '任何價格' : `NT$ ${filters.value.maxPrice} 以下`
+})
 
 function setPrice(step) {
   update({ max_price: step >= PRICE_STEPS.length ? undefined : String(PRICE_STEPS[step]) })
@@ -65,6 +67,7 @@ const activeChips = computed(() => {
   if (category) chips.push({ key: 'category_id', label: category.name })
   const tag = store.tags.find((t) => String(t.id) === String(filters.value.tagId))
   if (tag) chips.push({ key: 'tag_id', label: tag.name })
+  if (filters.value.maxPrice !== '') chips.push({ key: 'max_price', label: priceText.value })
   if (filters.value.language)
     chips.push({
       key: 'language',
@@ -147,7 +150,7 @@ function toggle(key, id) {
           :loading="store.loading"
           :error="store.error"
           :empty="!store.loading && !store.error && store.games.length === 0"
-          empty-text="找不到符合條件的遊戲"
+          :empty-text="freeOnly ? '目前沒有符合條件的免費遊戲' : '找不到符合條件的遊戲'"
         />
 
         <template v-if="!store.loading && !store.error">

@@ -9,7 +9,7 @@ import StatusMessage from '../components/common/StatusMessage.vue'
 const store = useGameStore()
 
 const priceLimit = ref(300)
-const cheapGames = computed(() => store.cheaperThan(priceLimit.value))
+const cheapGames = computed(() => store.gamesAtMost(priceLimit.value))
 const tagSections = computed(() =>
   store.tags.slice(0, 4).map((tag) => ({
     tag,
@@ -77,14 +77,16 @@ onMounted(() => store.fetchCatalog())
           :class="{ active: priceLimit === limit }"
           @click="priceLimit = limit"
         >
-          低於 NT$ {{ limit }}
+          NT$ {{ limit }} 以下
         </button>
-        <span class="price-more">查看更多 (need backend)</span>
+        <RouterLink class="price-more" :to="{ name: 'games', query: { max_price: priceLimit } }">
+          查看更多
+        </RouterLink>
       </div>
       <div v-if="cheapGames.length" class="grid">
         <GameCard v-for="game in cheapGames" :key="game.id" :game="game" />
       </div>
-      <p v-else class="note">沒有低於 NT$ {{ priceLimit }} 的遊戲。</p>
+      <p v-else class="note">目前沒有 NT$ {{ priceLimit }} 以下的遊戲。</p>
     </template>
   </div>
 </template>
@@ -250,7 +252,7 @@ onMounted(() => store.fetchCatalog())
 
 .price-more {
   margin-left: auto;
-  color: #8f98a0;
+  color: var(--accent);
   font-size: 12px;
   line-height: 28px;
 }

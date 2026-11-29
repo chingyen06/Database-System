@@ -224,7 +224,11 @@ sequenceDiagram
     end
 ```
 
-`GameRepository` 目前只取 `response.data`，未處理分頁的 `links` 和 `meta`。因此首頁精選只依第一頁資料計算，商城列表也只呈現第一頁。商城前端尚未接上精選、分類、標籤與商家的獨立 API，也未接上價格範圍、排除免費、語言、平台與商家篩選。
+「硬體」與「特殊欄位」選單會把所選平台帶入 `/games?platform=…`。商城列表沿用 `GET /api/games` 查詢 `game_platforms`，並在結果頁顯示可移除的平台篩選。`GameRepository` 使用回傳的 `meta` 顯示商城列表的分頁資訊，首頁則從型錄第一頁整理展示內容。
+
+「瀏覽 → 免費遊玩」會開啟價格為 NT$0 的遊戲列表。首頁低價區的「查看更多」會帶入已選的 NT$150 或 NT$300 上限，首頁與列表都包含等於上限的遊戲。列表沿用 `GET /api/games` 的價格篩選與分頁，查無免費遊戲時會顯示提示。
+
+「商店 → 榜單」與「瀏覽 → 暢銷排行」共用 `/games?sort=popular`。列表按每款遊戲的全期間訂單明細筆數由多到少排序，銷量相同時依遊戲 ID 由小到大排序。
 
 ### 5.2 主要 API
 
@@ -266,7 +270,7 @@ sequenceDiagram
 
 - 遊戲、商家與玩家的列表都接受 `page` 與 `per_page`，預設每頁 10 筆，上限 100 筆。數字 ID 查無資料時，詳情端點回傳 404。
 - 遊戲列表的條件參數為 `search`、`category_id`、`tag_id`、`min_price`、`max_price`、`exclude_free`、`language`、`platform`、`merchant_id` 和 `sort`。語言與平台以資料庫欄位值比對，例如 `Traditional_Chinese` 和 `windows`。
-- 遊戲排序預設為 `latest`，控制器也有 `oldest`、`price_asc`、`price_desc`、`popular` 的分支。現有 `in:` 驗證規則在逗號後保留空白，前端送出的後四種值會被判為無效（422）。[Laravel 規則參數解析](https://github.com/laravel/framework/blob/v13.32.0/src/Illuminate/Validation/ValidationRuleParser.php#L290-L292)
+- 遊戲排序預設為 `latest`，也支援 `oldest`、`price_asc`、`price_desc` 和 `popular`。
 - `GameResource` 將 `order_items_count` 輸出為 `sell_num`，並回傳已載入的分類、標籤、媒體和發行商。`MerchantResource` 包含名稱、描述、地區、成立日期及查出的遊戲數量。
 
 查詢來源：[API 路由](backend/routes/api.php)、[API 控制器](backend/app/Http/Controllers/Api)、[JSON Resource](backend/app/Http/Resources)、[前端遊戲資料存取](frontend/src/api/GameRepository.js)、[Pinia store](frontend/src/stores/gameStore.js)。

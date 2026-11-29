@@ -18,7 +18,7 @@ export const useGameStore = defineStore('games', {
   getters: {
     featured: (state) => [...state.catalog].sort((a, b) => b.sellNum - a.sellNum).slice(0, 5),
     popular: (state) => [...state.catalog].sort((a, b) => b.sellNum - a.sellNum),
-    cheaperThan: (state) => (price) => state.catalog.filter((g) => g.price < price),
+    gamesAtMost: (state) => (price) => state.catalog.filter((g) => g.price <= price),
     latest: (state) =>
       [...state.catalog]
         .sort((a, b) => new Date(b.publishAt ?? 0) - new Date(a.publishAt ?? 0))

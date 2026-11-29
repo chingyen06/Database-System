@@ -1,10 +1,19 @@
+import { PLATFORM_LABELS } from '../models/Game'
+
 const lacking = (label, extra = {}) => ({ label, backend: false, ...extra })
+const platformLink = (platform, label = PLATFORM_LABELS[platform]) => ({
+  label,
+  to: { name: 'games', query: { platform } },
+})
 
 export const GLOBAL_MENU = [
   {
     label: '商店',
     to: '/',
-    children: [{ label: '首頁', to: '/', backend: true }, lacking('榜單')],
+    children: [
+      { label: '首頁', to: '/', backend: true },
+      { label: '榜單', to: { name: 'games', query: { sort: 'popular' } }, backend: true },
+    ],
   },
   { label: '遊戲庫', to: { name: 'library' }, mobile: true },
   { label: '購物車', to: { name: 'cart' }, mobile: true },
@@ -30,7 +39,7 @@ export const BROWSE_MENU = {
     lacking('所有榜單和統計資料', { desc: '按週、月或年來搜索熱門作品' }),
   ],
   tiles: [{ label: '暢銷排行', to: { name: 'games', query: { sort: 'popular' } }, backend: true }],
-  destinations: [lacking('免費遊玩')],
+  destinations: [{ label: '免費遊玩', to: { name: 'games', query: { max_price: 0 } } }],
   account: [
     lacking('我的偏好設定'),
     { label: '購物車', to: { name: 'cart' }, backend: true },
@@ -44,11 +53,15 @@ export const BROWSE_MENU = {
 export const RECOMMEND_MENU = [lacking('為您推薦'), lacking('好友間熱門')]
 
 export const HARDWARE_MENU = [
-  'Nintendo Switch',
-  'PlayStation 4',
-  'PlayStation 5',
-  'Xbox One',
-  'Xbox Series X|S',
-].map((label) => lacking(label))
+  'nintendo_switch',
+  'ps4',
+  'ps5',
+  'xbox_one',
+  'xbox_series',
+].map((platform) => platformLink(platform))
 
-export const SPECIAL_MENU = ['Windows', 'macOS', 'SteamOS + Linux'].map((label) => lacking(label))
+export const SPECIAL_MENU = [
+  platformLink('windows'),
+  platformLink('macOS'),
+  platformLink('linux', 'SteamOS + Linux'),
+]
