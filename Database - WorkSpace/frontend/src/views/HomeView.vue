@@ -26,7 +26,7 @@ onMounted(() => store.fetchCatalog())
       :loading="store.loading"
       :error="store.error"
       :empty="store.catalog.length === 0"
-      empty-text="目前沒有遊戲資料"
+      empty-text="目前沒有已發行的遊戲"
     />
 
     <template v-if="!store.loading && !store.error && store.catalog.length">
@@ -54,9 +54,16 @@ onMounted(() => store.fetchCatalog())
           </div>
         </section>
       </div>
+    </template>
 
-      <GameTabList :latest="store.latest" :popular="store.popular" class="tab-section" />
+    <GameTabList
+      v-if="!store.loading && !store.error"
+      :latest="store.latest"
+      :popular="store.popular"
+      class="tab-section"
+    />
 
+    <template v-if="!store.loading && !store.error && store.catalog.length">
       <h2 class="section-title browse">依類別瀏覽</h2>
       <div class="categories">
         <RouterLink

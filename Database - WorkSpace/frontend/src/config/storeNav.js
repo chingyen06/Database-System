@@ -35,7 +35,12 @@ export const BROWSE_MENU = {
       to: { name: 'games', query: { sort: 'latest' } },
       backend: true,
     },
-    lacking('即將發行', { desc: '查看發行事程上的內容' }),
+    {
+      label: '即將發行',
+      desc: '查看發行事程上的內容',
+      to: { name: 'games', query: { release: 'upcoming' } },
+      backend: true,
+    },
     lacking('所有榜單和統計資料', { desc: '按週、月或年來搜索熱門作品' }),
   ],
   tiles: [{ label: '暢銷排行', to: { name: 'games', query: { sort: 'popular' } }, backend: true }],

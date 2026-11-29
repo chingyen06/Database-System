@@ -13,6 +13,7 @@ export class GameRepository {
     search = '',
     categoryId = '',
     tagId = '',
+    release = '',
     sort = '',
     maxPrice = '',
     excludeFree = false,
@@ -27,6 +28,7 @@ export class GameRepository {
     if (search.trim()) params.append('search', search.trim())
     if (categoryId) params.append('category_id', categoryId)
     if (tagId) params.append('tag_id', tagId)
+    if (release) params.append('release', release)
     if (sort) params.append('sort', sort)
     if (maxPrice !== '') {
       params.append('min_price', '0')

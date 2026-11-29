@@ -38,6 +38,11 @@ class Game extends Model
         return $query->where('games.is_listed', true)->where('games.publish_at', '<=', now());
     }
 
+    public function scopeUpcoming(Builder $query): Builder
+    {
+        return $query->where('games.is_listed', true)->where('games.publish_at', '>', now());
+    }
+
     public function storeStatus(): string
     {
         if (! $this->is_listed) {

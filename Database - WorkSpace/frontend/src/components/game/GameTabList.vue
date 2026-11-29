@@ -1,5 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
+import { GameRepository } from '../../api/GameRepository'
+import StatusMessage from '../common/StatusMessage.vue'
 import GameCover from './GameCover.vue'
 import GamePrice from './GamePrice.vue'
 import TagChips from './TagChips.vue'
@@ -10,18 +12,49 @@ const props = defineProps({
 })
 
 const TABS = [
-  { key: 'latest', label: '熱門新品', backend: true, sort: 'latest' },
-  { key: 'popular', label: '暢銷遊戲', backend: true, sort: 'popular' },
-  { key: 'upcoming', label: '熱門即將發行', backend: false },
+  { key: 'latest', label: '熱門新品', backend: true, query: { sort: 'latest' } },
+  { key: 'popular', label: '暢銷遊戲', backend: true, query: { sort: 'popular' } },
+  {
+    key: 'upcoming',
+    label: '即將發行',
+    backend: true,
+    query: { release: 'upcoming' },
+    moreLabel: '所有即將發行',
+  },
   { key: 'free', label: '話題免費商品', backend: false },
 ]
 
+const repository = new GameRepository()
 const active = ref('latest')
 const hovered = ref(null)
+const upcoming = ref([])
+const upcomingLoading = ref(false)
+const upcomingError = ref('')
 
 const tab = computed(() => TABS.find((t) => t.key === active.value))
-const games = computed(() => (active.value === 'popular' ? props.popular : props.latest))
+const games = computed(() => {
+  if (active.value === 'upcoming') return upcoming.value
+  return active.value === 'popular' ? props.popular : props.latest
+})
 const preview = computed(() => hovered.value ?? games.value[0] ?? null)
+
+async function selectTab(selected) {
+  active.value = selected.key
+  hovered.value = null
+  if (selected.key !== 'upcoming' || upcomingLoading.value) return
+
+  upcoming.value = []
+  upcomingError.value = ''
+  upcomingLoading.value = true
+  try {
+    const result = await repository.getPage({ ...selected.query, perPage: 8 })
+    upcoming.value = result.games
+  } catch {
+    upcomingError.value = '無法載入即將發行的遊戲，請再試一次。'
+  } finally {
+    upcomingLoading.value = false
+  }
+}
 </script>
 
 <template>
@@ -34,13 +67,20 @@ const preview = computed(() => hovered.value ?? games.value[0] ?? null)
         class="tab"
         :class="{ active: active === t.key, disabled: !t.backend }"
         :disabled="!t.backend"
-        @click="active = t.key"
+        @click="selectTab(t)"
       >
         {{ t.label }}<small v-if="!t.backend"> (need backend)</small>
       </button>
     </div>
 
-    <div class="body">
+    <StatusMessage
+      v-if="active === 'upcoming' && !games.length"
+      :loading="upcomingLoading"
+      :error="upcomingError"
+      empty
+      empty-text="目前沒有即將發行的遊戲"
+    />
+    <div v-else class="body">
       <ul class="list">
         <li v-for="game in games" :key="game.id" @mouseenter="hovered = game">
           <RouterLink :to="{ name: 'game-detail', params: { id: game.id } }" class="item">
@@ -67,7 +107,7 @@ const preview = computed(() => hovered.value ?? games.value[0] ?? null)
       查看更多：
       <RouterLink :to="{ name: 'games', query: { sort: 'latest' } }">熱門新品</RouterLink>
       或
-      <RouterLink :to="{ name: 'games', query: { sort: tab.sort ?? 'latest' } }">所有新品</RouterLink>
+      <RouterLink :to="{ name: 'games', query: tab.query }">{{ tab.moreLabel ?? '所有新品' }}</RouterLink>
     </div>
   </div>
 </template>

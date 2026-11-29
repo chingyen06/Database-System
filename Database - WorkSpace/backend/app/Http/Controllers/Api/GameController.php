@@ -35,13 +35,15 @@ class GameController extends Controller
             'search' => 'sometimes|string|max:255',
             'category_id' => 'sometimes|integer|min:1',
             'tag_id' => 'sometimes|integer|min:1',
+            'release' => 'sometimes|in:upcoming',
             'sort' => 'sometimes|in:latest,oldest,price_asc,price_desc,popular',
             'merchant_id' => 'sometimes|integer|min:1|exists:merchants,id',
         ]);
 
         $perPage = $validated['per_page'] ?? 10;
 
-        $sort = $request->input('sort', 'latest');
+        $upcoming = ($validated['release'] ?? null) === 'upcoming';
+        $sort = $validated['sort'] ?? ($upcoming ? 'oldest' : 'latest');
 
         [$sortColumn, $sortDirection] = match ($sort){
             'price_asc' => ['price', 'asc'],
@@ -52,8 +54,7 @@ class GameController extends Controller
             default => ['publish_at', 'desc'],
         };
 
-        $games = Game::query()
-            ->inStore()
+        $games = ($upcoming ? Game::upcoming() : Game::inStore())
             ->select([
                 'id',
                 'category_id',

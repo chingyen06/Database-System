@@ -230,6 +230,8 @@ sequenceDiagram
 
 「商店 → 榜單」與「瀏覽 → 暢銷排行」共用 `/games?sort=popular`。列表按每款遊戲的全期間訂單明細筆數由多到少排序，銷量相同時依遊戲 ID 由小到大排序。
 
+「瀏覽 → 即將發行」會開啟 `/games?release=upcoming`。首頁「即將發行」分頁沿用同一支遊戲列表 API 顯示前八筆，「所有即將發行」則開啟完整的分頁列表。目前沒有即將發行的遊戲時，首頁分頁會顯示提示。
+
 ### 5.2 主要 API
 
 | 方法與路徑 | 查詢或回傳內容 |
@@ -270,7 +272,7 @@ sequenceDiagram
 
 - 遊戲、商家與玩家的列表都接受 `page` 與 `per_page`，預設每頁 10 筆，上限 100 筆。數字 ID 查無資料時，詳情端點回傳 404。
 - 遊戲列表的條件參數為 `search`、`category_id`、`tag_id`、`min_price`、`max_price`、`exclude_free`、`language`、`platform`、`merchant_id` 和 `sort`。語言與平台以資料庫欄位值比對，例如 `Traditional_Chinese` 和 `windows`。
-- 遊戲排序預設為 `latest`，也支援 `oldest`、`price_asc`、`price_desc` 和 `popular`。
+- 預設只列出已發行且上架的遊戲，排序為 `latest`。加上 `release=upcoming` 時，只列出已設定上架且發行時間晚於現在的遊戲，預設依發行時間由近到遠排序。兩種列表都可使用 `latest`、`oldest`、`price_asc`、`price_desc` 或 `popular` 指定排序。
 - `GameResource` 將 `order_items_count` 輸出為 `sell_num`，並回傳已載入的分類、標籤、媒體和發行商。`MerchantResource` 包含名稱、描述、地區、成立日期及查出的遊戲數量。
 
 查詢來源：[API 路由](backend/routes/api.php)、[API 控制器](backend/app/Http/Controllers/Api)、[JSON Resource](backend/app/Http/Resources)、[前端遊戲資料存取](frontend/src/api/GameRepository.js)、[Pinia store](frontend/src/stores/gameStore.js)。

@@ -24,12 +24,14 @@ const route = useRoute()
 const router = useRouter()
 
 const keyword = ref('')
+const upcomingOnly = computed(() => route.query.release === 'upcoming')
 
 const filters = computed(() => ({
   search: route.query.search ?? '',
   categoryId: route.query.category_id ?? '',
   tagId: route.query.tag_id ?? '',
-  sort: route.query.sort ?? 'latest',
+  release: route.query.release ?? '',
+  sort: route.query.sort ?? (upcomingOnly.value ? 'oldest' : 'latest'),
   maxPrice: route.query.max_price ?? '',
   excludeFree: route.query.exclude_free === 'true',
   language: route.query.language ?? '',
@@ -67,6 +69,7 @@ const activeChips = computed(() => {
   if (category) chips.push({ key: 'category_id', label: category.name })
   const tag = store.tags.find((t) => String(t.id) === String(filters.value.tagId))
   if (tag) chips.push({ key: 'tag_id', label: tag.name })
+  if (upcomingOnly.value) chips.push({ key: 'release', label: '即將發行' })
   if (filters.value.maxPrice !== '') chips.push({ key: 'max_price', label: priceText.value })
   if (filters.value.language)
     chips.push({
