@@ -36,4 +36,25 @@ return [
         'region' => null,
         'found_date' => null,
     ],
+    [
+        'name' => 'Fulcrum Games',
+        'manager_email' => 'merchant6@example.com',
+        'description' => 'Bitburner 的 Steam 發行商。',
+        'region' => null,
+        'found_date' => null,
+    ],
+    [
+        'name' => 'Predict Edumedia',
+        'manager_email' => 'merchant7@example.com',
+        'description' => 'SirKwitz 的 Steam 發行商。',
+        'region' => null,
+        'found_date' => null,
+    ],
+    [
+        'name' => 'Zachtronics',
+        'manager_email' => 'merchant8@example.com',
+        'description' => 'TIS-100 與 SHENZHEN I/O 的 Steam 發行商。',
+        'region' => null,
+        'found_date' => null,
+    ],
 ];

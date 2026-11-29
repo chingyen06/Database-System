@@ -73,4 +73,22 @@ return [
         'password' => 'ForgeAdmin100!',
         'register_date' => '2026-01-01 10:00:00',
     ],
+    [
+        'email' => 'merchant6@example.com',
+        'wallet' => 100000.00,
+        'password' => 'ForgeMerchant100!',
+        'register_date' => '2026-11-29 00:00:00',
+    ],
+    [
+        'email' => 'merchant7@example.com',
+        'wallet' => 100000.00,
+        'password' => 'ForgeMerchant100!',
+        'register_date' => '2026-11-29 00:00:00',
+    ],
+    [
+        'email' => 'merchant8@example.com',
+        'wallet' => 100000.00,
+        'password' => 'ForgeMerchant100!',
+        'register_date' => '2026-11-29 00:00:00',
+    ],
 ];

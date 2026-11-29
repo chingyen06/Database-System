@@ -36,4 +36,25 @@ return [
         'join_date' => '2026-01-01 10:00:00',
         'level' => 'owner',
     ],
+    [
+        'email' => 'merchant6@example.com',
+        'merchant' => 'Fulcrum Games',
+        'name' => 'Fulcrum Games 範例主管',
+        'join_date' => '2026-11-29 00:00:00',
+        'level' => 'owner',
+    ],
+    [
+        'email' => 'merchant7@example.com',
+        'merchant' => 'Predict Edumedia',
+        'name' => 'Predict Edumedia 範例主管',
+        'join_date' => '2026-11-29 00:00:00',
+        'level' => 'owner',
+    ],
+    [
+        'email' => 'merchant8@example.com',
+        'merchant' => 'Zachtronics',
+        'name' => 'Zachtronics 範例主管',
+        'join_date' => '2026-11-29 00:00:00',
+        'level' => 'owner',
+    ],
 ];

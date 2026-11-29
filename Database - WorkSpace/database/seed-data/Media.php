@@ -36,4 +36,44 @@ return [
         'type' => 'image',
         'url' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/108600/header.jpg?t=1794338497',
     ],
+    [
+        'game' => 'Bitburner',
+        'type' => 'image',
+        'url' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1812820/header.jpg?t=1789489545',
+    ],
+    [
+        'game' => 'Bitburner',
+        'type' => 'image',
+        'url' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1812820/ss_8e9e570615f3e64786f41d60dae1480392eaed11.1920x1080.jpg?t=1789489545',
+    ],
+    [
+        'game' => 'SirKwitz',
+        'type' => 'image',
+        'url' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2776550/header.jpg?t=1721732915',
+    ],
+    [
+        'game' => 'SirKwitz',
+        'type' => 'image',
+        'url' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2776550/ss_abbafb95441a6b8527efc037b1c6ced59f61d2cd.1920x1080.jpg?t=1721732915',
+    ],
+    [
+        'game' => 'TIS-100',
+        'type' => 'image',
+        'url' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/370360/header.jpg?t=1787697740',
+    ],
+    [
+        'game' => 'TIS-100',
+        'type' => 'image',
+        'url' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/370360/ss_8ac71a25dc13d789213f9edeff9ece1ee58e5d81.1920x1080.jpg?t=1787697740',
+    ],
+    [
+        'game' => 'SHENZHEN I/O',
+        'type' => 'image',
+        'url' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/504210/header.jpg?t=1787697741',
+    ],
+    [
+        'game' => 'SHENZHEN I/O',
+        'type' => 'image',
+        'url' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/504210/ss_f82dbe324f90188e80c1b576735b11d0470aa599.1920x1080.jpg?t=1787697741',
+    ],
 ];
