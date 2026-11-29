@@ -7,6 +7,7 @@ use App\Http\Resources\ReviewResource;
 use App\Models\Game;
 use App\Models\Player;
 use App\Models\Review;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,12 +18,28 @@ class ReviewController extends Controller
 {
     public function index(Request $request, Game $game): AnonymousResourceCollection
     {
+        return $this->paginate($request, $game->reviews()->getQuery());
+    }
+
+    public function latest(Request $request): AnonymousResourceCollection
+    {
+        return $this->paginate($request, Review::query()->with('game:id,name'));
+    }
+
+    public function mine(Request $request): AnonymousResourceCollection
+    {
+        $reviews = $this->currentPlayer($request)->reviews()->getQuery()->with('game:id,name');
+
+        return $this->paginate($request, $reviews);
+    }
+
+    private function paginate(Request $request, Builder $query): AnonymousResourceCollection
+    {
         $validated = $request->validate([
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ]);
 
-        $reviews = $game->reviews()
-            ->with('player')
+        $reviews = $query->with('player:user_id,name')
             ->orderByDesc('datetime')
             ->orderByDesc('id')
             ->paginate($validated['per_page'] ?? 10)

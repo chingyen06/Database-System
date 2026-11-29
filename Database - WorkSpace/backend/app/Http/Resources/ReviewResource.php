@@ -12,6 +12,10 @@ class ReviewResource extends JsonResource
         return [
             'id' => $this->id,
             'game_id' => $this->game_id,
+            'game' => $this->whenLoaded('game', fn (): array => [
+                'id' => $this->game->id,
+                'name' => $this->game->name,
+            ]),
             'player' => $this->whenLoaded('player', function(){
                 return [
                     'user_id' => $this->player->user_id,

@@ -42,6 +42,29 @@ const router = createRouter({
       component: () => import('../views/FriendsView.vue'),
     },
     {
+      path: '/reviews',
+      name: 'reviews',
+      component: () => import('../views/ReviewsView.vue'),
+    },
+    {
+      path: '/reviews/mine',
+      name: 'my-reviews',
+      component: () => import('../views/ReviewsView.vue'),
+      props: { mine: true },
+    },
+    {
+      path: '/recommendations',
+      name: 'recommendations',
+      component: () => import('../components/shop/RecommendationPanel.vue'),
+      props: { standalone: true },
+    },
+    {
+      path: '/recommendations/friends',
+      name: 'friend-recommendations',
+      component: () => import('../components/shop/RecommendationPanel.vue'),
+      props: { standalone: true, friends: true },
+    },
+    {
       path: '/register',
       name: 'register',
       component: () => import('../views/RegisterView.vue'),

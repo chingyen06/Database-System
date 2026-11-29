@@ -5,6 +5,7 @@ import FeaturedCarousel from '../components/game/FeaturedCarousel.vue'
 import GameCard from '../components/game/GameCard.vue'
 import GameTabList from '../components/game/GameTabList.vue'
 import StatusMessage from '../components/common/StatusMessage.vue'
+import RecommendationPanel from '../components/shop/RecommendationPanel.vue'
 
 const store = useGameStore()
 
@@ -35,10 +36,7 @@ onMounted(() => store.fetchCatalog())
       </div>
       <FeaturedCarousel :games="store.featured" />
 
-      <div class="section-head spaced">
-        <h2 class="section-title">為您推薦 (need backend)</h2>
-      </div>
-      <p class="note">依使用者偏好、遊戲分類、價格提供推薦，需登入後由後端產生。</p>
+      <RecommendationPanel class="recommendations" />
 
       <div class="tag-grid">
         <section v-for="section in tagSections" :key="section.tag.id" class="tag-section">
@@ -104,8 +102,8 @@ onMounted(() => store.fetchCatalog())
   align-items: flex-start;
 }
 
-.section-head.spaced {
-  margin-top: 32px;
+.recommendations {
+  margin: 32px 0 24px;
 }
 
 .section-head .section-title {

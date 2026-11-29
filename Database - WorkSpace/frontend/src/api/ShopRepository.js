@@ -43,6 +43,12 @@ export class ShopRepository {
     return this.request('/api/shop/session', token, { method: 'DELETE' })
   }
 
+  async getRecommendations(token, friends, signal) {
+    const path = friends ? '/api/recommendations/friends' : '/api/recommendations'
+    const { data } = await this.request(path, token, { signal })
+    return data.map((item) => ({ game: Game.fromApi(item), friendCount: item.friend_count }))
+  }
+
   async getCart(token, signal) {
     const { data } = await this.request('/api/cart', token, { signal })
     return mapCart(data)

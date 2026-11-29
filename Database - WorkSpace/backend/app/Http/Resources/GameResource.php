@@ -20,6 +20,7 @@ class GameResource extends JsonResource
             'is_listed' => $this->is_listed,
             'store_status' => $this->storeStatus(),
             'sell_num' => (int) $this->order_items_count,
+            'friend_count' => $this->whenHas('friend_count', fn (): int => (int) $this->friend_count),
             'version' => $this->version,
             'price' => $this->price,
             'age_rate' => $this->age_rate,

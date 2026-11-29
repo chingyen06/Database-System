@@ -20,7 +20,10 @@ export const GLOBAL_MENU = [
   {
     label: '社群',
     to: { name: 'friends' },
-    children: [{ label: '我的好友', to: { name: 'friends' } }, lacking('玩家評論')],
+    children: [
+      { label: '我的好友', to: { name: 'friends' } },
+      { label: '玩家評論', to: { name: 'reviews' } },
+    ],
   },
   lacking('關於'),
   { label: '客服中心', to: { name: 'support' } },
@@ -50,12 +53,15 @@ export const BROWSE_MENU = {
     { label: '購物車', to: { name: 'cart' }, backend: true },
     { label: '訂單紀錄', to: { name: 'orders' }, backend: true },
     { label: '遊戲庫', to: { name: 'library' }, backend: true },
-    lacking('我的評論'),
+    { label: '我的評論', to: { name: 'my-reviews' } },
     { label: '我的好友', to: { name: 'friends' }, backend: true },
   ],
 }
 
-export const RECOMMEND_MENU = [lacking('為您推薦'), lacking('好友間熱門')]
+export const RECOMMEND_MENU = [
+  { label: '為您推薦', to: { name: 'recommendations' } },
+  { label: '好友間熱門', to: { name: 'friend-recommendations' } },
+]
 
 export const HARDWARE_MENU = [
   'nintendo_switch',

@@ -14,6 +14,12 @@ export class ReviewRepository {
     return { reviews: data, lastPage: meta?.last_page ?? 1, total: meta?.total ?? data.length }
   }
 
+  getList(page, token, signal) {
+    return token
+      ? this.shop.request(`/api/reviews/mine?page=${page}`, token, { signal })
+      : this.client.get(`/api/reviews?page=${page}`, { signal })
+  }
+
   async create(token, gameId, content) {
     const { data } = await this.shop.request(`/api/games/${gameId}/reviews`, token, {
       method: 'POST',

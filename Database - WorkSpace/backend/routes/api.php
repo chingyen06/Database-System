@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\MerchantManagerController;
 use App\Http\Controllers\Api\OperateRecordController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\PlayerController;
+use App\Http\Controllers\Api\RecommendationController;
 use App\Http\Controllers\Api\RegisterController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ReviewController;
@@ -34,6 +35,8 @@ Route::get('/games/{id}', [GameController::class, 'show'])
 Route::get('/categories', [CategoryController::class, 'index']);
 
 Route::get('/tags', [TagController::class, 'index']);
+
+Route::get('/reviews', [ReviewController::class, 'latest']);
 
 Route::get('/merchants', [MerchantController::class, 'index']);
 Route::get('/merchants/{id}', [MerchantController::class, 'show'])
@@ -63,6 +66,8 @@ Route::middleware(['auth:sanctum', CheckAbilities::class.':shop'])->group(functi
     Route::delete('/friends/{id}', [FriendController::class, 'destroy'])->whereNumber('id');
     Route::get('/players/{id}/library', [LibraryController::class, 'show'])->whereNumber('id');
     Route::get('/players/{id}/library/games', [LibraryController::class, 'games'])->whereNumber('id');
+    Route::get('/recommendations', [RecommendationController::class, 'index']);
+    Route::get('/recommendations/friends', [RecommendationController::class, 'friends']);
     Route::get('/cart', [CartController::class, 'show']);
     Route::put('/cart/games/{gameId}', [CartController::class, 'store'])
         ->whereNumber('gameId');
@@ -72,6 +77,7 @@ Route::middleware(['auth:sanctum', CheckAbilities::class.':shop'])->group(functi
     Route::get('/orders', [OrderController::class, 'index']);
     Route::get('/orders/{id}', [OrderController::class, 'show'])
         ->whereNumber('id');
+    Route::get('/reviews/mine', [ReviewController::class, 'mine']);
     Route::post('/games/{game}/reviews', [ReviewController::class, 'store'])
         ->whereNumber('game');
     Route::patch('/reviews/{review}', [ReviewController::class, 'update'])

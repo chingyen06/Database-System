@@ -195,6 +195,8 @@ erDiagram
 | `/merchant/manage` | 賣家可開啟自家遊戲的「管理媒體」，新增、編輯或刪除圖片與影片。 |
 | `/library` | `LibraryView` 預設顯示自己的庫藏。從好友清單可開啟對方的庫藏。 |
 | `/friends` | `FriendsView` 支援搜尋玩家、邀請、接受、拒絕、取消邀請及解除好友。 |
+| `/reviews`、`/reviews/mine` | 顯示全站最新玩家評論或本人的評論。登入後可在「我的評論」編輯或刪除自己的評論。 |
+| `/recommendations`、`/recommendations/friends` | 登入後顯示依庫藏推薦的遊戲，或已接受邀請的好友收藏排行。首頁也顯示「為您推薦」。 |
 | `/cart` | `CartView` 顯示已登入玩家的遊戲、錢包餘額及合計，支援加入、移除及結帳。 |
 | `/orders` | `OrdersView` 分頁顯示已登入玩家的訂單與遊戲明細。 |
 | `/support` | `SupportView` 讓玩家或賣家提交回報，並查看自己的案件與處理結果。 |
@@ -254,6 +256,8 @@ sequenceDiagram
 | `GET /api/players/{id}/library/games` | 同樣檢查庫藏可見性，支援按遊戲名稱搜尋與分頁。 |
 | `GET /api/friends` | 依登入玩家回傳已接受的好友、收到及送出的邀請。 |
 | `POST /api/friends/{id}`、`PATCH /api/friends/{id}`、`DELETE /api/friends/{id}` | 向指定玩家邀請、接受來自該玩家的邀請，或拒絕、取消、解除雙方關係。 |
+| `GET /api/reviews`、`GET /api/reviews/mine` | 分頁列出全站或本人的評論，包含遊戲名稱與作者。全站列表公開，本人列表要求玩家登入。 |
+| `GET /api/recommendations`、`GET /api/recommendations/friends` | 依登入玩家的庫藏推薦遊戲，或回傳好友收藏的遊戲與收藏人數。各最多回傳 12 筆。 |
 | `POST /api/shop/session` | 驗證玩家電子郵件與密碼，簽發 8 小時有效的交易憑證。 |
 | `DELETE /api/shop/session` | 撤銷目前使用的交易憑證。 |
 | `GET /api/cart` | 查詢購物車、錢包餘額、遊戲與合計。玩家的購物車尚未補建，或資料庫仍缺少 `cart_game.player_id` 時，回傳 `503` 與 `cart_schema_update_required`。 |
@@ -346,6 +350,14 @@ sequenceDiagram
 商品頁依媒體序號顯示圖片、YouTube 影片及瀏覽器可直接播放的影片檔。編輯遊戲表單的封面網址沿用序號最小的圖片。移除第一張圖片後，以剩餘圖片中序號最小的一張作為封面。
 
 實作來源：[MerchantLaunchController](backend/app/Http/Controllers/Api/MerchantLaunchController.php)、[MerchantMediaPanel](frontend/src/components/shop/MerchantMediaPanel.vue)、[MediaGallery](frontend/src/components/game/MediaGallery.vue)。
+
+### 5.9 評論列表與遊戲推薦
+
+- 「社群 → 玩家評論」依發佈時間由新到舊顯示評論。「瀏覽 → 我的評論」以登入的玩家身分查詢，編輯與刪除沿用既有評論 API 的作者權限。列表可點遊戲名稱回到遊戲詳情。
+- 「為您推薦」以庫藏遊戲的分類出現次數，加上各共同標籤的出現次數排序。候選遊戲必須已發行且上架、至少符合一個分類或標籤，並且尚未在本人的庫藏中。
+- 「好友間熱門」以好友庫藏中的出現人數排序，只採計雙方都接受的好友關係及已發行且上架的遊戲。回應回傳遊戲及 `friend_count`。兩種推薦同分時都以遊戲 ID 升冪排序。
+
+實作來源：[ReviewController](backend/app/Http/Controllers/Api/ReviewController.php)、[RecommendationController](backend/app/Http/Controllers/Api/RecommendationController.php)。
 
 ## 六、種子資料
 
