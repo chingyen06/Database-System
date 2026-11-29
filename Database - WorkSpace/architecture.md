@@ -190,6 +190,7 @@ erDiagram
 | Vue 路由 | 資料來源與畫面行為 |
 | --- | --- |
 | `/` | `HomeView` 透過 Pinia 載入 `GET /api/games` 的第一頁，在前端選出最多 5 款精選，並產生新品、熱門、價格區間和分類／標籤區塊。 |
+| `/about` | 「關於」從 `GET /api/about` 載入專案介紹、平台功能、使用技術、團隊成員及 Canva 簡報連結。商店主導覽與頁尾皆可進入。 |
 | `/games` | `GamesView` 將關鍵字、分類、標籤和排序放入網址 query，由 `GameRepository` 傳給 `GET /api/games`。分類和標籤選項由已載入的遊戲型錄擷取。 |
 | `/games/:id` | `GameDetailView` 使用 `GET /api/games/{id}`，呈現商家、媒體、語言、平台、版本、銷量和配備。配備分頁由前端依 `os` 文字判斷。 |
 | `/merchant/manage` | 賣家可開啟自家遊戲的「管理媒體」，新增、編輯或刪除圖片與影片。 |
@@ -239,6 +240,7 @@ sequenceDiagram
 | 方法與路徑 | 查詢或回傳內容 |
 | --- | --- |
 | `GET /api/health` | 回傳 `status: ok` 和後端啟動訊息。 |
+| `GET /api/about` | 公開回傳課程專案介紹與團隊成員。內容由 `AboutController` 提供，可在未連線資料庫時讀取。 |
 | `GET /api/games` | 分頁遊戲列表。支援名稱搜尋（`ILIKE`）、分類、標籤、價格、排除免費、語言、平台與商家條件。 |
 | `GET /api/games/featured` | 依訂單明細筆數降冪、遊戲 ID 升冪取前 5 筆。 |
 | `GET /api/games/{id}` | 遊戲詳情，額外回傳 `requirements`、`languages`、`platforms`。 |

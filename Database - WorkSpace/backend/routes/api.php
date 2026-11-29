@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AboutController;
 use App\Http\Controllers\Api\AdminAccountsController;
 use App\Http\Controllers\Api\CartController;
 use App\Http\Controllers\Api\CategoryController;
@@ -26,6 +27,7 @@ use Laravel\Sanctum\Http\Middleware\CheckAbilities;
 use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 
 Route::get('/health', [HealthController::class, 'check']);
+Route::get('/about', [AboutController::class, 'show']);
 
 Route::get('/games', [GameController::class, 'index']);
 Route::get('/games/featured', [GameController::class, 'featured']);

@@ -25,7 +25,7 @@ export const GLOBAL_MENU = [
       { label: '玩家評論', to: { name: 'reviews' } },
     ],
   },
-  lacking('關於'),
+  { label: '關於', to: { name: 'about' } },
   { label: '客服中心', to: { name: 'support' } },
 ]
 

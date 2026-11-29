@@ -8,6 +8,7 @@ import logo from '../../assets/forge-logo.png'
       <img :src="logo" alt="FORGE" class="logo" />
       <p class="legal">Forge · Database System 課程專案</p>
       <nav class="links" aria-label="站務導覽">
+        <RouterLink :to="{ name: 'about' }">關於</RouterLink>
         <RouterLink :to="{ name: 'merchant-manage' }">賣家管理</RouterLink>
         <RouterLink :to="{ name: 'support' }">客服中心</RouterLink>
         <RouterLink :to="{ name: 'admin-support' }">管理後台</RouterLink>
