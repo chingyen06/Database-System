@@ -87,6 +87,12 @@ Route::middleware(['auth:sanctum', CheckAbilities::class.':merchant'])->group(fu
     Route::get('/merchant/games', [MerchantLaunchController::class, 'index']);
     Route::post('/merchant/games', [MerchantLaunchController::class, 'store']);
     Route::patch('/merchant/games/{id}', [MerchantLaunchController::class, 'update'])->whereNumber('id');
+    Route::get('/merchant/games/{id}/media', [MerchantLaunchController::class, 'media'])->whereNumber('id');
+    Route::post('/merchant/games/{id}/media', [MerchantLaunchController::class, 'storeMedia'])->whereNumber('id');
+    Route::patch('/merchant/games/{id}/media/{urlNo}', [MerchantLaunchController::class, 'updateMedia'])
+        ->whereNumber(['id', 'urlNo']);
+    Route::delete('/merchant/games/{id}/media/{urlNo}', [MerchantLaunchController::class, 'destroyMedia'])
+        ->whereNumber(['id', 'urlNo']);
 });
 
 Route::middleware(['auth:sanctum', CheckForAnyAbility::class.':shop,merchant'])->group(function () {

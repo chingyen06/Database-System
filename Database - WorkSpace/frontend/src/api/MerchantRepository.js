@@ -48,4 +48,19 @@ export class MerchantRepository {
       ? this.request('/api/merchant/games', token, { method: 'POST', body: details })
       : this.request(`/api/merchant/games/${id}`, token, { method: 'PATCH', body: details })
   }
+
+  getMedia(token, gameId) {
+    return this.request(`/api/merchant/games/${gameId}/media`, token)
+  }
+
+  saveMedia(token, gameId, urlNo, media) {
+    const path = `/api/merchant/games/${gameId}/media`
+    return urlNo == null
+      ? this.request(path, token, { method: 'POST', body: media })
+      : this.request(`${path}/${urlNo}`, token, { method: 'PATCH', body: media })
+  }
+
+  deleteMedia(token, gameId, urlNo) {
+    return this.request(`/api/merchant/games/${gameId}/media/${urlNo}`, token, { method: 'DELETE' })
+  }
 }

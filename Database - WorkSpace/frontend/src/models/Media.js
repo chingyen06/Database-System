@@ -1,4 +1,5 @@
-const YOUTUBE_ID = /(?:youtu\.be\/|v=|embed\/)([\w-]{11})/
+const YOUTUBE_ID = /^[\w-]{11}$/
+const YOUTUBE_HOSTS = ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'www.youtube-nocookie.com']
 
 export class Media {
   constructor(data) {
@@ -12,7 +13,21 @@ export class Media {
   }
 
   get youtubeId() {
-    return this.url.match(YOUTUBE_ID)?.[1] ?? null
+    let source
+    try {
+      source = new URL(this.url)
+    } catch {
+      return null
+    }
+
+    const [, path, segment] = source.pathname.split('/')
+    let id
+    if (source.hostname === 'youtu.be') id = path
+    else if (YOUTUBE_HOSTS.includes(source.hostname)) {
+      id = path === 'watch' ? source.searchParams.get('v') : segment
+    }
+
+    return id && YOUTUBE_ID.test(id) ? id : null
   }
 
   get embedUrl() {

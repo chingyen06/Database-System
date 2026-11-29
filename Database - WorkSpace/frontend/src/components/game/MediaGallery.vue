@@ -26,14 +26,22 @@ function select(i) {
   <div class="gallery">
     <div class="stage">
       <iframe
-        v-if="current?.isVideo && playing"
+        v-if="current?.isVideo && current.youtubeId && playing"
         :src="current.embedUrl"
         title="遊戲影片"
         allow="autoplay; encrypted-media; fullscreen"
         allowfullscreen
       />
+      <video
+        v-else-if="current?.isVideo && playing"
+        :src="current.url"
+        aria-label="遊戲影片"
+        controls
+        autoplay
+        playsinline
+      />
       <template v-else-if="current">
-        <img :src="current.thumbnail" :alt="`${name} 媒體`" />
+        <img v-if="current.thumbnail" :src="current.thumbnail" :alt="`${name} 媒體`" />
         <button v-if="current.isVideo" class="play" aria-label="播放影片" @click="playing = true">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l12 7-12 7z" /></svg>
         </button>
@@ -43,12 +51,12 @@ function select(i) {
     <div v-if="media.length > 1" class="strip">
       <button
         v-for="(item, i) in media"
-        :key="item.url"
+        :key="item.order"
         class="thumb"
         :class="{ active: i === index }"
         @click="select(i)"
       >
-        <img :src="item.thumbnail" alt="" @error="$event.target.style.visibility = 'hidden'" />
+        <img v-if="item.thumbnail" :src="item.thumbnail" alt="" @error="$event.target.style.visibility = 'hidden'" />
         <span v-if="item.isVideo" class="badge">▶</span>
       </button>
     </div>
@@ -67,6 +75,7 @@ function select(i) {
 }
 
 .stage img,
+.stage video,
 .stage iframe {
   display: block;
   width: 100%;
@@ -100,6 +109,7 @@ function select(i) {
   margin-top: 4px;
   padding: 4px;
   background: rgba(0, 0, 0, 0.3);
+  overflow-x: auto;
 }
 
 .thumb {

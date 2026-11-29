@@ -123,7 +123,7 @@ erDiagram
 | `game_languages` | `(game_id, language)` | 每款遊戲支援的語言。 |
 | `game_platforms` | `(game_id, platform)` | 每款遊戲支援的平台。 |
 | `requirements` | `(game_id, requirement_id)` | 記錄最低或建議配備的 `type`、`os`、`cpu`、`ram`、`gpu`、`storage` 和 JSONB `others`。 |
-| `media` | `(game_id, url_no)` | 每款遊戲的媒體序號、類型與 URL。 |
+| `media` | `(game_id, url_no)` | 每款遊戲的媒體序號、類型與 URL。管理 API 使用 `image` 和 `video`，依媒體序號排序，第一張圖片用於封面。 |
 | `carts` | `player_id` | 每位玩家恰有一筆購物車，主鍵參照 `players.user_id`。 |
 | `cart_game` | `(player_id, game_id)` | 購物車與遊戲的多對多關聯，兩欄分別參照 `carts.player_id` 與 `games.id`。 |
 | `orders` | `id` | 訂單表頭，記錄 `player_id` 與 `datetime`。 |
@@ -192,6 +192,7 @@ erDiagram
 | `/` | `HomeView` 透過 Pinia 載入 `GET /api/games` 的第一頁，在前端選出最多 5 款精選，並產生新品、熱門、價格區間和分類／標籤區塊。 |
 | `/games` | `GamesView` 將關鍵字、分類、標籤和排序放入網址 query，由 `GameRepository` 傳給 `GET /api/games`。分類和標籤選項由已載入的遊戲型錄擷取。 |
 | `/games/:id` | `GameDetailView` 使用 `GET /api/games/{id}`，呈現商家、媒體、語言、平台、版本、銷量和配備。配備分頁由前端依 `os` 文字判斷。 |
+| `/merchant/manage` | 賣家可開啟自家遊戲的「管理媒體」，新增、編輯或刪除圖片與影片。 |
 | `/library` | `LibraryView` 預設顯示自己的庫藏。從好友清單可開啟對方的庫藏。 |
 | `/friends` | `FriendsView` 支援搜尋玩家、邀請、接受、拒絕、取消邀請及解除好友。 |
 | `/cart` | `CartView` 顯示已登入玩家的遊戲、錢包餘額及合計，支援加入、移除及結帳。 |
@@ -239,6 +240,8 @@ sequenceDiagram
 | `GET /api/merchants/{id}` | 單筆商家資料，包含 `games_count`。 |
 | `GET /api/merchant/manager` | 依賣家登入身分回傳自家主管、成員清單，以及呼叫者能否交接。 |
 | `PATCH /api/merchant/manager` | 現任主管提交 `manager_id`，把主管交給同一商家的成員。每次請求都以資料庫的現任主管判定。 |
+| `GET /api/merchant/games/{id}/media`、`POST /api/merchant/games/{id}/media` | 依媒體序號列出自家遊戲媒體，或以 `type` 和 HTTP(S) `url` 新增一筆。 |
+| `PATCH /api/merchant/games/{id}/media/{urlNo}`、`DELETE /api/merchant/games/{id}/media/{urlNo}` | 修改或刪除指定媒體。遊戲與媒體必須屬於登入的商家。 |
 | `GET /api/players` | 分頁玩家列表。支援 `search` 以 `ILIKE` 搜尋名稱，依 `user_id` 排序。 |
 | `GET /api/players/{id}` | 以 `players.user_id` 查詢單筆玩家，回傳 `user_id` 和 `name`。 |
 | `GET /api/players/{id}/library` | 本人或已接受邀請的好友可查庫藏摘要，回傳 `player_id`、`player_name` 與 `games_count`。 |
@@ -329,6 +332,14 @@ sequenceDiagram
 管理員查詢操作紀錄清單、單筆紀錄或案件詳情時，後端只對回應中的操作紀錄更新 `viewed_at`。同一管理員重複查閱同一筆紀錄時，沿用原本的關聯列。案件操作紀錄的 `user_id` 指向執行操作的人。
 
 實作來源：[OperateRecordController](backend/app/Http/Controllers/Api/OperateRecordController.php)、[OperateRecord](backend/app/Models/OperateRecord.php)。
+
+### 5.8 遊戲媒體管理
+
+賣家從遊戲列表點「管理媒體」即可維護個別圖片和影片。新增會在鎖定遊戲後配發下一個序號，修改或刪除以 `game_id` 和 `url_no` 定位。成功後在同一筆交易更新遊戲的最後更新時間並寫入操作紀錄。
+
+商品頁依媒體序號顯示圖片、YouTube 影片及瀏覽器可直接播放的影片檔。編輯遊戲表單的封面網址沿用序號最小的圖片。移除第一張圖片後，以剩餘圖片中序號最小的一張作為封面。
+
+實作來源：[MerchantLaunchController](backend/app/Http/Controllers/Api/MerchantLaunchController.php)、[MerchantMediaPanel](frontend/src/components/shop/MerchantMediaPanel.vue)、[MediaGallery](frontend/src/components/game/MediaGallery.vue)。
 
 ## 六、種子資料
 

@@ -75,7 +75,7 @@ export class Game {
   }
 
   get gallery() {
-    return this.media.filter((m) => m.thumbnail)
+    return this.media.filter((m) => m.isVideo || m.thumbnail)
   }
 
   get categoryName() {

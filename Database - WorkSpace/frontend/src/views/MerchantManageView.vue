@@ -4,6 +4,7 @@ import { api } from '../api/ApiClient'
 import { GameRepository } from '../api/GameRepository'
 import { MerchantRepository } from '../api/MerchantRepository'
 import MerchantGameForm from '../components/shop/MerchantGameForm.vue'
+import MerchantMediaPanel from '../components/shop/MerchantMediaPanel.vue'
 import { Game, STORE_STATUS_LABELS } from '../models/Game'
 import '../assets/shop.css'
 
@@ -15,6 +16,7 @@ const credentials = reactive({ email: '', password: '' })
 const games = ref([])
 const pagination = ref(null)
 const editor = ref(null)
+const mediaEditor = ref(null)
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
@@ -37,6 +39,7 @@ async function perform(action, fallback) {
     if (token.value && failure.status === 401) {
       setToken('')
       editor.value = null
+      mediaEditor.value = null
       error.value = '賣家登入已失效，請重新登入。'
     } else {
       error.value = failure.status < 500 && failure.apiMessage ? failure.apiMessage : fallback
@@ -68,6 +71,7 @@ function signOut() {
     } finally {
       setToken('')
       editor.value = null
+      mediaEditor.value = null
       games.value = []
       pagination.value = null
     }
@@ -104,6 +108,32 @@ function toggleListing(game) {
     await merchants.saveGame(token.value, game.id, { is_listed: !game.is_listed })
     await loadGames(pagination.value?.current_page)
   }, '無法更新上架狀態。')
+}
+
+function openMedia(game) {
+  return perform(async () => {
+    const { data } = await merchants.getMedia(token.value, game.id)
+    mediaEditor.value = { gameId: game.id, name: game.name, items: data }
+  }, '無法載入遊戲媒體。')
+}
+
+function saveMedia({ urlNo, type, url }) {
+  return perform(async () => {
+    const panel = mediaEditor.value
+    const { data } = await merchants.saveMedia(token.value, panel.gameId, urlNo, { type, url })
+    panel.items = [...panel.items.filter((item) => item.url_no !== data.url_no), data]
+      .sort((a, b) => a.url_no - b.url_no)
+    notice.value = '媒體已儲存。'
+  }, '無法儲存媒體。')
+}
+
+function removeMedia(urlNo) {
+  return perform(async () => {
+    const panel = mediaEditor.value
+    await merchants.deleteMedia(token.value, panel.gameId, urlNo)
+    panel.items = panel.items.filter((item) => item.url_no !== urlNo)
+    notice.value = '媒體已刪除。'
+  }, '無法刪除媒體。')
 }
 
 onMounted(() => {
@@ -144,6 +174,16 @@ onMounted(() => {
       @cancel="editor = null; error = ''"
     />
 
+    <MerchantMediaPanel
+      v-else-if="mediaEditor"
+      :name="mediaEditor.name"
+      :items="mediaEditor.items"
+      :busy="busy"
+      @save="saveMedia"
+      @remove="removeMedia"
+      @close="mediaEditor = null"
+    />
+
     <section v-else class="shop-panel" :aria-busy="busy">
       <div class="list-heading">
         <h2>我的遊戲</h2>
@@ -163,6 +203,7 @@ onMounted(() => {
           </div>
           <div class="shop-actions">
             <button class="shop-button" type="button" :disabled="busy" @click="openEditor(game.id)">編輯</button>
+            <button class="shop-button" type="button" :disabled="busy" @click="openMedia(game)">管理媒體</button>
             <button class="shop-button" type="button" :disabled="busy" @click="toggleListing(game)">
               {{ game.is_listed ? '下架' : '重新上架' }}
             </button>

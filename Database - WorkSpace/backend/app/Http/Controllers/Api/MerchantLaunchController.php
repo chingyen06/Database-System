@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\GameResource;
 use App\Models\Game;
+use App\Models\Media;
 use App\Models\Merchant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -45,7 +47,7 @@ class MerchantLaunchController extends Controller
     public function update(Request $request, int $id): GameResource
     {
         $game = DB::transaction(function () use ($request, $id): Game {
-            $game = $this->merchant($request, lock: true)->games()->lockForUpdate()->findOrFail($id);
+            $game = $this->lockedGame($request, $id);
             $validated = $this->validatedGame($request, editing: true);
             $game->update($this->gameFields($validated));
             $this->saveRelations($game, $validated);
@@ -60,6 +62,77 @@ class MerchantLaunchController extends Controller
         }, 3);
 
         return $this->gameResource($game);
+    }
+
+    public function media(Request $request, int $id): JsonResponse
+    {
+        $game = $this->merchant($request)->games()->findOrFail($id);
+
+        return response()->json(['data' => $game->media()->orderBy('url_no')->get()]);
+    }
+
+    public function storeMedia(Request $request, int $id): JsonResponse
+    {
+        $validated = $this->validatedMedia($request);
+
+        $media = DB::transaction(function () use ($request, $id, $validated): Media {
+            $game = $this->lockedGame($request, $id);
+            $urlNo = $this->appendMedia($game, $validated['type'], $validated['url']);
+            $this->recordMediaChange($request, $game, $urlNo, '新增');
+
+            return $game->media()->where('url_no', $urlNo)->firstOrFail();
+        }, 3);
+
+        return response()->json(['data' => $media], 201);
+    }
+
+    public function updateMedia(Request $request, int $id, int $urlNo): JsonResponse
+    {
+        $validated = $this->validatedMedia($request, editing: true);
+
+        $media = DB::transaction(function () use ($request, $id, $urlNo, $validated): Media {
+            $game = $this->lockedGame($request, $id);
+            $query = $game->media()->where('url_no', $urlNo);
+            abort_if($query->update($validated) === 0, 404, '找不到這筆媒體。');
+            $this->recordMediaChange($request, $game, $urlNo, '修改');
+
+            return $query->firstOrFail();
+        }, 3);
+
+        return response()->json(['data' => $media]);
+    }
+
+    public function destroyMedia(Request $request, int $id, int $urlNo): Response
+    {
+        DB::transaction(function () use ($request, $id, $urlNo): void {
+            $game = $this->lockedGame($request, $id);
+            abort_if($game->media()->where('url_no', $urlNo)->delete() === 0, 404, '找不到這筆媒體。');
+            $this->recordMediaChange($request, $game, $urlNo, '刪除');
+        }, 3);
+
+        return response()->noContent();
+    }
+
+    private function validatedMedia(Request $request, bool $editing = false): array
+    {
+        return $request->validate([
+            'type' => [$editing ? 'required_without:url' : 'required', 'in:image,video'],
+            'url' => [$editing ? 'required_without:type' : 'required', 'string', 'url:http,https', 'max:2048'],
+        ], [
+            'type.in' => '媒體類型須為圖片或影片。',
+            'url.url' => '請輸入有效的 HTTP 或 HTTPS 媒體網址。',
+        ]);
+    }
+
+    private function lockedGame(Request $request, int $id): Game
+    {
+        return $this->merchant($request, lock: true)->games()->lockForUpdate()->findOrFail($id);
+    }
+
+    private function recordMediaChange(Request $request, Game $game, int $urlNo, string $action): void
+    {
+        $game->update(['last_update' => now()]);
+        $request->user()->operateRecords()->create(['log' => "{$action}遊戲 #{$game->id} 的媒體 #{$urlNo}。"]);
     }
 
     private function validatedGame(Request $request, bool $editing = false): array
@@ -232,15 +305,25 @@ class MerchantLaunchController extends Controller
                 $cover->update(['url' => $url, 'updated_at' => now()]);
             }
         } elseif ($url !== null) {
-            $media->insert([
-                'game_id' => $game->id,
-                'url_no' => ((int) $media->max('url_no')) + 1,
-                'type' => 'image',
-                'url' => $url,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
+            $this->appendMedia($game, 'image', $url);
         }
+    }
+
+    private function appendMedia(Game $game, string $type, string $url): int
+    {
+        $urlNo = ((int) $game->media()->max('url_no')) + 1;
+        $now = now();
+
+        DB::table('media')->insert([
+            'game_id' => $game->id,
+            'url_no' => $urlNo,
+            'type' => $type,
+            'url' => $url,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return $urlNo;
     }
 
     private function gameResource(Game $game): GameResource
