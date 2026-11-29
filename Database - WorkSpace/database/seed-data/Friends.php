@@ -1,7 +1,14 @@
 <?php
 
 return [
-    ['friend1@example.com', 'friend2@example.com'],
-    ['friend1@example.com', 'friend3@example.com'],
-    ['friend2@example.com', 'friend3@example.com'],
+    ['t113820016@ntut.org.tw', 't113820019@ntut.org.tw'],
+    ['t113820016@ntut.org.tw', 't113820024@ntut.org.tw'],
+    ['t113820016@ntut.org.tw', 't113820032@ntut.org.tw'],
+    ['t113820016@ntut.org.tw', 't113820033@ntut.org.tw'],
+    ['t113820019@ntut.org.tw', 't113820024@ntut.org.tw'],
+    ['t113820019@ntut.org.tw', 't113820032@ntut.org.tw'],
+    ['t113820019@ntut.org.tw', 't113820033@ntut.org.tw'],
+    ['t113820024@ntut.org.tw', 't113820032@ntut.org.tw'],
+    ['t113820024@ntut.org.tw', 't113820033@ntut.org.tw'],
+    ['t113820032@ntut.org.tw', 't113820033@ntut.org.tw'],
 ];

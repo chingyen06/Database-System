@@ -1,5 +1,5 @@
 <?php
 
 return [
-    ['email' => 'player1@example.com'],
+    ['email' => 't113820016@ntut.org.tw'],
 ];
