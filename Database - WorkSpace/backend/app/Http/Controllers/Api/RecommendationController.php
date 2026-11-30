@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\GameResource;
 use App\Models\Game;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Query\JoinClause;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
@@ -15,15 +17,14 @@ class RecommendationController extends Controller
 {
     private const LIMIT = 12;
 
+    private const PREFERENCE_LIMIT = 5;
+
     public function index(Request $request): AnonymousResourceCollection
     {
-        $owned = DB::table('library_game')->where('player_id', $this->playerId($request))->select('game_id');
+        $owned = $this->ownedGames($request);
 
-        $categories = DB::table('games')->whereIn('id', clone $owned)
-            ->selectRaw('category_id, count(*) as matches')->groupBy('category_id');
-
-        $tags = DB::table('game_tag')->whereIn('game_id', clone $owned)
-            ->selectRaw('tag_id, count(*) as matches')->groupBy('tag_id');
+        $categories = $this->categoryCounts($owned);
+        $tags = $this->tagCounts($owned);
 
         $tagMatches = DB::table('game_tag')
             ->joinSub($tags, 'owned_tags', 'owned_tags.tag_id', '=', 'game_tag.tag_id')
@@ -43,6 +44,23 @@ class RecommendationController extends Controller
             ->get();
 
         return GameResource::collection($games);
+    }
+
+    public function preferences(Request $request): JsonResponse
+    {
+        $owned = $this->ownedGames($request);
+
+        $categories = DB::table('categories')
+            ->joinSub($this->categoryCounts($owned), 'counts', 'counts.category_id', '=', 'categories.id')
+            ->orderByDesc('counts.matches')->orderBy('categories.id')->limit(self::PREFERENCE_LIMIT)
+            ->get(['categories.id', 'categories.name', 'counts.matches as game_count']);
+
+        $tags = DB::table('tags')
+            ->joinSub($this->tagCounts($owned), 'counts', 'counts.tag_id', '=', 'tags.id')
+            ->orderByDesc('counts.matches')->orderBy('tags.id')->limit(self::PREFERENCE_LIMIT)
+            ->get(['tags.id', 'tags.name', 'counts.matches as game_count']);
+
+        return response()->json(['data' => ['categories' => $categories, 'tags' => $tags]]);
     }
 
     public function friends(Request $request): AnonymousResourceCollection
@@ -67,6 +85,23 @@ class RecommendationController extends Controller
             ->get();
 
         return GameResource::collection($games);
+    }
+
+    private function ownedGames(Request $request): QueryBuilder
+    {
+        return DB::table('library_game')->where('player_id', $this->playerId($request))->select('game_id');
+    }
+
+    private function categoryCounts(QueryBuilder $owned): QueryBuilder
+    {
+        return DB::table('games')->whereIn('id', clone $owned)
+            ->selectRaw('category_id, count(*) as matches')->groupBy('category_id');
+    }
+
+    private function tagCounts(QueryBuilder $owned): QueryBuilder
+    {
+        return DB::table('game_tag')->whereIn('game_id', clone $owned)
+            ->selectRaw('tag_id, count(*) as matches')->groupBy('tag_id');
     }
 
     private function storeGames(): Builder

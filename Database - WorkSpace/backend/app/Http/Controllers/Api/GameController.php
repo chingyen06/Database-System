@@ -128,6 +128,40 @@ class GameController extends Controller
         return GameResource::collection($games);
     }
 
+    public function rankings(Request $request): AnonymousResourceCollection
+    {
+        $validated = $request->validate([
+            'days' => 'sometimes|in:7,30,365',
+            'page' => 'sometimes|integer|min:1',
+            'per_page' => 'sometimes|integer|min:1|max:100',
+        ]);
+
+        $now = now();
+        $sales = DB::table('order_items')
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->where('orders.datetime', '<=', $now)
+            ->selectRaw('order_items.game_id, count(*) as sales_count')
+            ->groupBy('order_items.game_id');
+
+        if (isset($validated['days'])) {
+            $sales->where('orders.datetime', '>=', $now->copy()->subDays((int) $validated['days']));
+        }
+
+        $rankings = Game::inStore()
+            ->joinSub($sales, 'sales', 'sales.game_id', '=', 'games.id')
+            ->orderByDesc('sales.sales_count')
+            ->orderBy('games.id')
+            ->paginate($validated['per_page'] ?? 20, ['games.id', 'games.name', 'sales.sales_count'])
+            ->withQueryString()
+            ->through(fn (Game $game): array => [
+                'id' => $game->id,
+                'name' => $game->name,
+                'sales_count' => (int) $game->sales_count,
+            ]);
+
+        return JsonResource::collection($rankings);
+    }
+
     public function show(int $id): GameResource
     {
         $game = Game::query()

@@ -22,7 +22,7 @@ export class GameRepository {
     merchantId = '',
     page = 1,
     perPage = 20,
-  } = {}) {
+  } = {}, signal) {
     const params = new URLSearchParams({ page: String(page), per_page: String(perPage) })
 
     if (search.trim()) params.append('search', search.trim())
@@ -39,7 +39,7 @@ export class GameRepository {
     if (platform) params.append('platform', platform)
     if (merchantId) params.append('merchant_id', merchantId)
 
-    const response = await this.client.get(`/api/games?${params}`)
+    const response = await this.client.get(`/api/games?${params}`, { signal })
 
     return {
       games: response.data.map((data) => Game.fromApi(data)),
@@ -49,6 +49,12 @@ export class GameRepository {
 
   async getAll(filters = {}) {
     return (await this.getPage({ ...filters, perPage: 100 })).games
+  }
+
+  getRankings(days, page, signal) {
+    const params = new URLSearchParams({ page: String(page) })
+    if (days) params.set('days', days)
+    return this.client.get(`/api/games/rankings?${params}`, { signal })
   }
 
   async getById(id) {

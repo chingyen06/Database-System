@@ -193,8 +193,10 @@ erDiagram
 | `/about` | 「關於」從 `GET /api/about` 載入專案介紹、平台功能、使用技術、團隊成員及 Canva 簡報連結。商店主導覽與頁尾皆可進入。 |
 | `/games` | `GamesView` 將關鍵字、分類、標籤和排序放入網址 query，由 `GameRepository` 傳給 `GET /api/games`。分類和標籤選項由已載入的遊戲型錄擷取。 |
 | `/games/:id` | `GameDetailView` 使用 `GET /api/games/{id}`，呈現商家、媒體、語言、平台、版本、銷量和配備。配備分頁由前端依 `os` 文字判斷。 |
+| `/rankings` | 「瀏覽 → 所有榜單和統計資料」顯示全期間、最近 7、30 或 365 天的遊戲名次與取得次數。 |
 | `/merchant/manage` | 賣家可開啟自家遊戲的「管理媒體」，新增、編輯或刪除圖片與影片。 |
 | `/library` | `LibraryView` 預設顯示自己的庫藏。從好友清單可開啟對方的庫藏。 |
+| `/preferences` | 「瀏覽 → 我的遊戲偏好」顯示從本人庫藏統計的常見分類與標籤，可點選進入篩選後的遊戲列表。 |
 | `/friends` | `FriendsView` 支援搜尋玩家、邀請、接受、拒絕、取消邀請及解除好友。 |
 | `/reviews`、`/reviews/mine` | 顯示全站最新玩家評論或本人的評論。登入後可在「我的評論」編輯或刪除自己的評論。 |
 | `/recommendations`、`/recommendations/friends` | 登入後顯示依庫藏推薦的遊戲，或已接受邀請的好友收藏排行。首頁也顯示「為您推薦」。 |
@@ -231,6 +233,8 @@ sequenceDiagram
 
 「瀏覽 → 免費遊玩」會開啟價格為 NT$0 的遊戲列表。首頁低價區的「查看更多」會帶入已選的 NT$150 或 NT$300 上限，首頁與列表都包含等於上限的遊戲。列表沿用 `GET /api/games` 的價格篩選與分頁，查無免費遊戲時會顯示提示。
 
+首頁「話題免費商品」沿用遊戲列表 API，只取已發行且上架的 NT$0 遊戲，依全期間取得次數顯示前八款。「所有免費商品」開啟完整列表。
+
 「商店 → 榜單」與「瀏覽 → 暢銷排行」共用 `/games?sort=popular`。列表按每款遊戲的全期間訂單明細筆數由多到少排序，銷量相同時依遊戲 ID 由小到大排序。
 
 「瀏覽 → 即將發行」會開啟 `/games?release=upcoming`。首頁「即將發行」分頁沿用同一支遊戲列表 API 顯示前八筆，「所有即將發行」則開啟完整的分頁列表。目前沒有即將發行的遊戲時，首頁分頁會顯示提示。
@@ -243,6 +247,7 @@ sequenceDiagram
 | `GET /api/about` | 公開回傳課程專案介紹與團隊成員。內容由 `AboutController` 提供，可在未連線資料庫時讀取。 |
 | `GET /api/games` | 分頁遊戲列表。支援名稱搜尋（`ILIKE`）、分類、標籤、價格、排除免費、語言、平台與商家條件。 |
 | `GET /api/games/featured` | 依訂單明細筆數降冪、遊戲 ID 升冪取前 5 筆。 |
+| `GET /api/games/rankings` | 依 `orders.datetime` 計算至目前為止的全期間或 `days=7`、`30`、`365` 的取得次數。以 `order_items` 逐款計數，只列出已發行、上架且該期間有取得紀錄的遊戲。同次數時依遊戲 ID 排序。 |
 | `GET /api/games/{id}` | 遊戲詳情，額外回傳 `requirements`、`languages`、`platforms`。 |
 | `GET /api/categories` | 分類的 `id`、`name`，依 ID 排序。 |
 | `GET /api/tags` | 標籤的 `id`、`name`，依名稱排序。 |
@@ -260,6 +265,7 @@ sequenceDiagram
 | `POST /api/friends/{id}`、`PATCH /api/friends/{id}`、`DELETE /api/friends/{id}` | 向指定玩家邀請、接受來自該玩家的邀請，或拒絕、取消、解除雙方關係。 |
 | `GET /api/reviews`、`GET /api/reviews/mine` | 分頁列出全站或本人的評論，包含遊戲名稱與作者。全站列表公開，本人列表要求玩家登入。 |
 | `GET /api/recommendations`、`GET /api/recommendations/friends` | 依登入玩家的庫藏推薦遊戲，或回傳好友收藏的遊戲與收藏人數。各最多回傳 12 筆。 |
+| `GET /api/preferences` | 依登入玩家的庫藏統計最常出現的五個分類與五個標籤，回傳名稱和各自的遊戲數。 |
 | `POST /api/shop/session` | 驗證玩家電子郵件與密碼，簽發 8 小時有效的交易憑證。 |
 | `DELETE /api/shop/session` | 撤銷目前使用的交易憑證。 |
 | `GET /api/cart` | 查詢購物車、錢包餘額、遊戲與合計。玩家的購物車尚未補建，或資料庫仍缺少 `cart_game.player_id` 時，回傳 `503` 與 `cart_schema_update_required`。 |
@@ -357,6 +363,7 @@ sequenceDiagram
 
 - 「社群 → 玩家評論」依發佈時間由新到舊顯示評論。「瀏覽 → 我的評論」以登入的玩家身分查詢，編輯與刪除沿用既有評論 API 的作者權限。列表可點遊戲名稱回到遊戲詳情。
 - 「為您推薦」以庫藏遊戲的分類出現次數，加上各共同標籤的出現次數排序。候選遊戲必須已發行且上架、至少符合一個分類或標籤，並且尚未在本人的庫藏中。
+- 「我的遊戲偏好」沿用推薦的分類與標籤計數，依目前庫藏即時計算。
 - 「好友間熱門」以好友庫藏中的出現人數排序，只採計雙方都接受的好友關係及已發行且上架的遊戲。回應回傳遊戲及 `friend_count`。兩種推薦同分時都以遊戲 ID 升冪排序。
 
 實作來源：[ReviewController](backend/app/Http/Controllers/Api/ReviewController.php)、[RecommendationController](backend/app/Http/Controllers/Api/RecommendationController.php)。

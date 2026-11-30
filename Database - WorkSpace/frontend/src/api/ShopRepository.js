@@ -54,6 +54,10 @@ export class ShopRepository {
     return mapCart(data)
   }
 
+  getPreferences(token, signal) {
+    return this.request('/api/preferences', token, { signal })
+  }
+
   async updateCart(token, gameId, method) {
     const { data } = await this.request(`/api/cart/games/${gameId}`, token, { method })
     return mapCart(data)

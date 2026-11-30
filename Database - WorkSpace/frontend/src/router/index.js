@@ -26,6 +26,11 @@ const router = createRouter({
       props: true,
     },
     {
+      path: '/rankings',
+      name: 'rankings',
+      component: () => import('../views/RankingsView.vue'),
+    },
+    {
       path: '/merchants/:id',
       name: 'merchant',
       component: () => import('../views/MerchantView.vue'),
@@ -40,6 +45,11 @@ const router = createRouter({
       path: '/library',
       name: 'library',
       component: () => import('../views/LibraryView.vue'),
+    },
+    {
+      path: '/preferences',
+      name: 'preferences',
+      component: () => import('../views/PreferencesView.vue'),
     },
     {
       path: '/friends',

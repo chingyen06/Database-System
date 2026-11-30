@@ -31,6 +31,7 @@ Route::get('/about', [AboutController::class, 'show']);
 
 Route::get('/games', [GameController::class, 'index']);
 Route::get('/games/featured', [GameController::class, 'featured']);
+Route::get('/games/rankings', [GameController::class, 'rankings']);
 Route::get('/games/{id}', [GameController::class, 'show'])
     ->whereNumber('id');
 
@@ -70,6 +71,7 @@ Route::middleware(['auth:sanctum', CheckAbilities::class.':shop'])->group(functi
     Route::get('/players/{id}/library/games', [LibraryController::class, 'games'])->whereNumber('id');
     Route::get('/recommendations', [RecommendationController::class, 'index']);
     Route::get('/recommendations/friends', [RecommendationController::class, 'friends']);
+    Route::get('/preferences', [RecommendationController::class, 'preferences']);
     Route::get('/cart', [CartController::class, 'show']);
     Route::put('/cart/games/{gameId}', [CartController::class, 'store'])
         ->whereNumber('gameId');

@@ -1,6 +1,5 @@
 import { PLATFORM_LABELS } from '../models/Game'
 
-const lacking = (label, extra = {}) => ({ label, backend: false, ...extra })
 const platformLink = (platform, label = PLATFORM_LABELS[platform]) => ({
   label,
   to: { name: 'games', query: { platform } },
@@ -44,12 +43,12 @@ export const BROWSE_MENU = {
       to: { name: 'games', query: { release: 'upcoming' } },
       backend: true,
     },
-    lacking('所有榜單和統計資料', { desc: '按週、月或年來搜索熱門作品' }),
+    { label: '所有榜單和統計資料', desc: '依期間查看遊戲取得次數', to: { name: 'rankings' } },
   ],
   tiles: [{ label: '暢銷排行', to: { name: 'games', query: { sort: 'popular' } }, backend: true }],
   destinations: [{ label: '免費遊玩', to: { name: 'games', query: { max_price: 0 } } }],
   account: [
-    lacking('我的偏好設定'),
+    { label: '我的遊戲偏好', to: { name: 'preferences' } },
     { label: '購物車', to: { name: 'cart' }, backend: true },
     { label: '訂單紀錄', to: { name: 'orders' }, backend: true },
     { label: '遊戲庫', to: { name: 'library' }, backend: true },

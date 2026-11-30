@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { GameRepository } from '../../api/GameRepository'
 import StatusMessage from '../common/StatusMessage.vue'
 import GameCover from './GameCover.vue'
@@ -12,49 +12,58 @@ const props = defineProps({
 })
 
 const TABS = [
-  { key: 'latest', label: '熱門新品', backend: true, query: { sort: 'latest' } },
-  { key: 'popular', label: '暢銷遊戲', backend: true, query: { sort: 'popular' } },
+  { key: 'latest', label: '熱門新品', query: { sort: 'latest' } },
+  { key: 'popular', label: '暢銷遊戲', query: { sort: 'popular' } },
   {
     key: 'upcoming',
     label: '即將發行',
-    backend: true,
     query: { release: 'upcoming' },
+    emptyText: '目前沒有即將發行的遊戲',
     moreLabel: '所有即將發行',
   },
-  { key: 'free', label: '話題免費商品', backend: false },
+  {
+    key: 'free',
+    label: '話題免費商品',
+    query: { max_price: 0, sort: 'popular' },
+    emptyText: '目前沒有免費遊戲',
+    moreLabel: '所有免費商品',
+  },
 ]
 
 const repository = new GameRepository()
 const active = ref('latest')
 const hovered = ref(null)
-const upcoming = ref([])
-const upcomingLoading = ref(false)
-const upcomingError = ref('')
+const queriedGames = ref([])
+const loading = ref(false)
+const error = ref('')
+const refresh = ref(0)
 
 const tab = computed(() => TABS.find((t) => t.key === active.value))
 const games = computed(() => {
-  if (active.value === 'upcoming') return upcoming.value
+  if (tab.value.emptyText) return queriedGames.value
   return active.value === 'popular' ? props.popular : props.latest
 })
 const preview = computed(() => hovered.value ?? games.value[0] ?? null)
 
-async function selectTab(selected) {
-  active.value = selected.key
+watch([tab, refresh], async ([selected], _, onCleanup) => {
   hovered.value = null
-  if (selected.key !== 'upcoming' || upcomingLoading.value) return
+  queriedGames.value = []
+  error.value = ''
+  loading.value = Boolean(selected.emptyText)
+  if (!selected.emptyText) return
 
-  upcoming.value = []
-  upcomingError.value = ''
-  upcomingLoading.value = true
+  const request = new AbortController()
+  onCleanup(() => request.abort())
+  const { max_price: maxPrice, ...filters } = selected.query
   try {
-    const result = await repository.getPage({ ...selected.query, perPage: 8 })
-    upcoming.value = result.games
+    const result = await repository.getPage({ ...filters, maxPrice, perPage: 8 }, request.signal)
+    if (!request.signal.aborted) queriedGames.value = result.games
   } catch {
-    upcomingError.value = '無法載入即將發行的遊戲，請再試一次。'
+    if (!request.signal.aborted) error.value = `無法載入「${selected.label}」。`
   } finally {
-    upcomingLoading.value = false
+    if (!request.signal.aborted) loading.value = false
   }
-}
+})
 </script>
 
 <template>
@@ -65,20 +74,20 @@ async function selectTab(selected) {
         :key="t.key"
         type="button"
         class="tab"
-        :class="{ active: active === t.key, disabled: !t.backend }"
-        :disabled="!t.backend"
-        @click="selectTab(t)"
+        :class="{ active: active === t.key }"
+        :aria-pressed="active === t.key"
+        @click="active = t.key"
       >
-        {{ t.label }}<small v-if="!t.backend"> (need backend)</small>
+        {{ t.label }}
       </button>
     </div>
 
     <StatusMessage
-      v-if="active === 'upcoming' && !games.length"
-      :loading="upcomingLoading"
-      :error="upcomingError"
+      v-if="tab.emptyText && !games.length"
+      :loading="loading"
+      :error="error"
       empty
-      empty-text="目前沒有即將發行的遊戲"
+      :empty-text="tab.emptyText"
     />
     <div v-else class="body">
       <ul class="list">
@@ -103,6 +112,7 @@ async function selectTab(selected) {
       </aside>
     </div>
 
+    <button v-if="error" class="tab retry" type="button" @click="refresh += 1">重新載入</button>
     <div class="more">
       查看更多：
       <RouterLink :to="{ name: 'games', query: { sort: 'latest' } }">熱門新品</RouterLink>
@@ -135,14 +145,7 @@ async function selectTab(selected) {
   color: #fff;
 }
 
-.tab.disabled {
-  cursor: default;
-  opacity: 0.7;
-}
-
-.tab small {
-  font-size: 10px;
-}
+.retry { margin-top: 8px; }
 
 .body {
   display: grid;
