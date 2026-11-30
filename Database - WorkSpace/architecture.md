@@ -451,32 +451,12 @@ Database - WorkSpace/
 
 ## 八、啟動與檢查
 
-既有開發環境更新後，先執行 `docker compose up -d --build`，再執行 `docker compose exec backend php artisan migrate` 對齊購物車與訂單欄位並補建購物車。可用 `docker compose exec backend php artisan migrate:status` 確認遷移狀態。
+### 8.1 選擇啟動方式
 
-### 8.1 第一次啟動
+- 全新環境依 [首次啟動並匯入展示資料](README.md#首次啟動並匯入展示資料) 建表與匯入資料。
+- 既有環境依 [保留既有資料升級](README.md#保留既有資料升級) 先備份，再套用待執行的 migration，最後依本節核對舊結構。
 
-1. 開啟 Docker Desktop，確認 Linux 引擎運作。在專案根目錄用 PowerShell 進入工作目錄。
-
-   ```powershell
-   Set-Location 'Database - WorkSpace'
-   ```
-
-2. 如果工作目錄還沒有 `.env`，執行 `Copy-Item .env.example .env`，再在 `.env` 設定 `DB_PASSWORD`。如果 `APP_KEY` 為空，執行下列指令，將輸出的 `base64:...` 貼到 `APP_KEY=` 後面。
-
-   ```powershell
-   docker compose run --rm --no-deps --build backend php artisan key:generate --show
-   ```
-
-3. 建置及啟動容器，檢查服務與 migration 狀態。
-
-   ```powershell
-   docker compose up -d --build
-   docker compose ps
-   docker compose exec backend php artisan migrate
-   docker compose exec backend php artisan migrate:status
-   ```
-
-4. Migration 全部通過後，才在開發資料庫執行 `docker compose exec backend php artisan db:seed`。此分支的播種限制見[種子資料](#六種子資料)。如需開啟 Laravel 自帶的根頁面，也要留意 `.env.example` 設為資料庫 Session，現有 migrations 未建立 `sessions` 表。
+驗證後端時可使用 `/api/games` 確認能讀取資料庫。Laravel 自帶的根頁面會使用 `.env` 的 Session 設定，範本採資料庫 Session，現有 migrations 未建立 `sessions` 表。
 
 ### 8.2 預設連線與日常指令
 
@@ -498,17 +478,33 @@ Database - WorkSpace/
 | 查看服務與日誌 | `docker compose ps`、`docker compose logs -f backend`。 |
 | 停止容器並保留資料 | `docker compose down`。附加 `-v` 會刪除資料庫資料卷。 |
 
-### 8.3 登入後無法載入購物車
+### 既有資料庫的結構核對與補齊
 
-登入使用帳號與權杖資料表。購物車查詢還需要新版 `cart_game.player_id`，所以舊的 PostgreSQL 資料卷可能登入成功，但無法載入購物車。在 `Database - WorkSpace` 依序執行以下指令。
+若 `migrate:status` 顯示 `Ran`，Laravel 會略過該檔案。曾經修改過的建表 migration 仍要核對實際結構。以下依現象列出檢查位置，先完成 [README 的備份步驟](README.md#1-用目前版本備份資料庫)。
 
-```powershell
-docker compose up -d --build
-docker compose exec backend php artisan migrate
-docker compose exec backend php artisan migrate:status
+| 現象或缺少的結構 | 檢查位置 |
+| --- | --- |
+| 登入成功，購物車無法載入，或 `cart_game` 仍使用 `cart_id` | [購物車與訂單 migration](#83-登入後無法載入購物車) |
+| `admins.is_active` 不存在 | [補回管理員啟用欄位](#84-補回管理員啟用欄位) |
+| `merchants.manager_id` 不存在，或主管的複合外鍵缺失 | [同步既有商家的主管關聯](#85-同步既有商家的主管關聯) |
+| `reporters` 資料表或 `reports.reporter_id` 不存在 | [同步既有檢舉來源](#86-同步既有檢舉來源) |
+| 檢舉沒有處理人，或 `reports_require_handler` 約束觸發器缺失 | [同步既有案件的處理關聯](#87-同步既有案件的處理關聯) |
+| `admin_operate_record.viewed_at` 不存在 | [同步管理員查閱時間](#88-同步管理員查閱時間) |
+| `games.merchant_id` 仍允許空值，或商品缺少發行商 | [同步既有遊戲的發行商](#89-同步既有遊戲的發行商) |
+
+若要確認欄位和約束，在 Windows CMD 進入原本的資料庫容器。自訂 Compose 專案時，沿用原本的 `-p`。
+
+```cmd
+docker compose exec db sh -c "PGUSER=$POSTGRES_USER PGDATABASE=$POSTGRES_DB psql -X"
 ```
 
-確認 `2026_11_14_034848_align_cart_and_order_with_schema` 顯示 `Ran`，再回購物車按「重新載入」。這支 migration 會保留現有購物車品項和訂單，並為缺少購物車的玩家補建一筆。若狀態已是 `Ran` 但仍載入失敗，請確認後端容器使用的資料庫，並查閱 `docker compose logs --tail=80 backend`。
+進入 `psql` 後可用 `\conninfo` 確認資料庫，再用 `\d public.merchants` 等指令查看表結構，完成後以 `\q` 離開。手動補齊只處理實際缺少的結構。涉及主管、案件或發行商等關聯時，先依舊資料核對來源，再在同一筆交易內回填和新增約束。
+
+### 8.3 登入後無法載入購物車
+
+購物車需要 `cart_game.player_id`，訂單明細需要 `order_items.id` 作為訂單內的序號。若 `2026_11_14_034848_align_cart_and_order_with_schema` 仍為 `Pending`，沿用 [README 的升級指令](README.md#2-更新專案版本並套用待執行的-migration) 套用。這支 migration 會保留既有購物車品項和訂單，並為缺少購物車的玩家補建一筆。
+
+若已顯示 `Ran`，先確認連到原本的資料庫，再用 `\d public.cart_game` 和 `\d public.order_items` 核對欄位。若還看到舊欄位，請依實際結構核對 [購物車與訂單 migration](backend/database/migrations/2026_11_14_034848_align_cart_and_order_with_schema.php) 中的欄位改名、購物車補建和約束。若欄位已齊全，查閱 `docker compose logs --tail=80 backend` 確認實際錯誤。
 
 ### 8.4 補回管理員啟用欄位
 
@@ -521,15 +517,15 @@ ALTER TABLE public.admins
 
 ### 8.5 同步既有商家的主管關聯
 
-新資料庫由原有的兩支商家 migration 建立主管外鍵。已跑過這兩支 migration 的資料庫可用一筆 SQL 交易同步。先新增可空的 `merchants.manager_id`，為各商家補上一位現有成員或相符的範例成員，再設定欄位必填與唯一，以及對 `merchant_members(user_id, merchant_id)` 的複合外鍵。交易提交時會核對主管是否屬於同一家商家。
+用 `\d public.merchants` 和 `\d public.merchant_members` 核對結構。若缺 `manager_id`，先新增可空欄位，按 `merchant_members.merchant_id` 為每家商家確認一位現有成員。遇到尚無成員的商家，先補上有依據的成員資料。同一家有多位成員時，由組內確認現任主管。全部回填後，再設定 `manager_id` 必填且唯一，並補上 `merchants_manager_member_foreign`。此複合外鍵要求 `(manager_id, id)` 參照 `merchant_members(user_id, merchant_id)`，在交易提交時檢查主管的商家歸屬。完整定義見 [商家 migration](backend/database/migrations/2026_10_10_024909_create_merchants_table.php) 與 [商家成員 migration](backend/database/migrations/2026_10_10_024910_create_merchant_members_table.php)。
 
 ### 8.6 同步既有檢舉來源
 
-新資料庫由原有的檢舉 migration 建立 `reporters` 和 `reports`。已執行過該 migration 的資料庫須先用 SQL 依舊案件的玩家或商家成員身分建立檢舉人，填回各案件的 `reporter_id`，驗證來源都能對應後再加上必填、外鍵和索引，最後移除案件表中的舊來源欄位。原案件 ID 繼續供管理員處理關聯和操作紀錄使用。
+先用 `\d public.reports` 確認欄位。舊版把 `player_id`、`merchant_member_id` 和 `reporter_role` 放在 `reports`。依實際身分建立 `reporters`，同一位玩家或商家成員只建立一筆，再回填各案件的 `reporter_id`。確認每筆案件都有來源後，加上必填、外鍵及索引，最後移除舊的來源欄位與相關約束。保留原案件 ID，讓處理關聯與操作紀錄繼續對到同一案件。完整定義見 [檢舉 migration](backend/database/migrations/2026_10_11_115014_create_reports_table.php)。
 
 ### 8.7 同步既有案件的處理關聯
 
-已執行過 `admin_report` migration 的資料庫需要用同一筆 SQL 交易，先補上未分派案件的管理員，再安裝延後檢查的約束觸發器及 `report_id` 索引。既有案件的狀態由原案件資料保存，管理員分派和操作紀錄分別由 `admin_report` 和 `operate_records` 記錄。
+用 `\d public.reports` 和 `\d public.admin_report` 核對約束與索引。同步時在同一筆交易內為未分派案件指定已確認的管理員，再補上 `reports_require_handler`、`admin_report_preserve_handler` 及 `report_id` 索引。沿用既有案件的狀態與處理紀錄。完整定義見 [管理員與檢舉 migration](backend/database/migrations/2026_10_11_121456_create_admin_report_table.php)。
 
 ### 8.8 同步管理員查閱時間
 
@@ -542,7 +538,11 @@ ALTER TABLE public.admin_operate_record
 
 ### 8.9 同步既有遊戲的發行商
 
-已執行過遊戲 migration 的資料庫，先依實際發行商補齊缺少的 `merchant_id`。範例遊戲可使用更新後的 `GameSeeder` 補上對應。確認每款遊戲都已有發行商後，再用 SQL 套用必填限制。
+已執行過遊戲 migration 的資料庫，先找出 `merchant_id` 為空的遊戲，再依實際發行商補上關聯。範例遊戲可參照 [Games.php](database/seed-data/Games.php) 的 `merchant` 欄位確認對應。確認查無缺少發行商的遊戲後，再套用必填限制。
+
+```sql
+SELECT id, name FROM public.games WHERE merchant_id IS NULL;
+```
 
 ```sql
 ALTER TABLE public.games ALTER COLUMN merchant_id SET NOT NULL;

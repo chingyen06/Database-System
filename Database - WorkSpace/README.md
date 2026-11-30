@@ -38,17 +38,24 @@ Database - WorkSpace/
 
 ---
 
-## 第一次啟動
+## 選擇啟動方式
 
-以下指令都在 `Database - WorkSpace` 資料夾中執行，需要先安裝 Docker Desktop，並確認 Docker Desktop 已經開啟
+先開啟 Docker Desktop，再從 Git 專案根目錄開啟 Windows 命令提示字元（CMD），執行 `cd "Database - WorkSpace"`。以下指令都在這個工作目錄執行。請使用組內確認的同一個版本。
+
+| 你的狀況 | 接下來做什麼 |
+| --- | --- |
+| 第一次建立資料庫，需要展示用的遊戲與帳號 | [首次啟動並匯入展示資料](#首次啟動並匯入展示資料) |
+| 已有帳號、餘額、訂單或其他要保留的資料 | [保留既有資料升級](#保留既有資料升級) |
+
+## 首次啟動並匯入展示資料
 
 ### 1. 建立 `.env`
 
-```bash
-cp .env.example .env
+```cmd
+if not exist .env copy .env.example .env
 ```
 
-打開 `.env`，在 `DB_PASSWORD=` 後面填入資料庫密碼（自行設定）
+打開 `.env`，在 `DB_PASSWORD=` 後面設定 PostgreSQL 密碼。它是資料庫連線密碼，展示帳號的登入方式見第 4 步。
 
 | 變數 | 預設值 | 說明 |
 | :--- | :--- | :--- |
@@ -62,31 +69,78 @@ cp .env.example .env
 
 ### 2. 產生 `APP_KEY`
 
-```bash
-docker compose run --rm --no-deps backend php artisan key:generate --show
+如果 `.env` 的 `APP_KEY` 為空，執行下列指令，將輸出的 `base64:...` 整串貼到 `APP_KEY=` 後面。
+
+```cmd
+docker compose run --rm --no-deps --build backend php artisan key:generate --show
 ```
 
-把印出來的 `base64:...` 整串貼到 `.env` 的 `APP_KEY=` 後面
+### 3. 啟動、建表與匯入
 
-### 3. 建置並啟動
+上一步的 `.env` 存檔後，再逐行執行，成功才繼續。第二行會建立資料表，並匯入遊戲、帳號、購物車、訂單、評論和客服等展示資料。
 
-```bash
-docker compose up -d --build
+```cmd
+docker compose up -d --build --wait
+docker compose exec -T backend php artisan migrate --seed --no-interaction
+docker compose exec -T backend php artisan migrate:status
 ```
 
-### 4. 建立資料表
+### 4. 確認網站能使用
 
-```bash
-docker compose exec backend php artisan migrate
+Migration 顯示 `Ran` 後，開啟下列網址。遊戲型錄應回傳遊戲資料。要試結帳，可在購物車用 `t113820033@ntut.org.tw` 和 [Users.php](database/seed-data/Users.php) 裡的玩家展示密碼登入，查看 Bitburner 和 TIS-100。其他角色及展示順序見 [期末展示資料](architecture.md#61-期末展示資料)。
+
+| 服務 | 預設網址 |
+| --- | --- |
+| 前端商城 | <http://localhost:5173> |
+| 購物車 | <http://localhost:5173/cart> |
+| 遊戲型錄 API | <http://localhost:8000/api/games> |
+| 後端健康檢查 | <http://localhost:8000/api/health> |
+
+## 保留既有資料升級
+
+沿用原本的 `.env`、`APP_KEY`、資料庫名稱和 Compose 專案。若以前用 `docker compose -p ...` 啟動，下面每條 Compose 指令都要加上相同的 `-p`。可用 `docker compose ls --all`、`docker compose ps -a` 和 `docker volume ls` 確認原本的容器與資料卷。找不到舊環境時，先查原本的專案名稱和目錄再繼續。
+
+### 1. 用目前版本備份資料庫
+
+先讓同學暫停操作，再逐行執行以下指令，成功才繼續。備份會放到 Windows 使用者目錄下的 `forge-backups`。每次升級請變更 Windows 端的備份檔名，保留原有備份。
+
+```cmd
+docker compose stop frontend backend
+docker compose up -d --wait db
+if not exist "%USERPROFILE%\forge-backups" mkdir "%USERPROFILE%\forge-backups"
+docker compose exec -T db sh -c "PGUSER=$POSTGRES_USER PGDATABASE=$POSTGRES_DB pg_dump -Fc -f /tmp/forge-before-upgrade.dump && pg_restore --list /tmp/forge-before-upgrade.dump > /dev/null"
+docker compose cp db:/tmp/forge-before-upgrade.dump "%USERPROFILE%\forge-backups\forge-before-upgrade.dump"
+dir "%USERPROFILE%\forge-backups\forge-before-upgrade.dump"
 ```
 
-完成後可以開啟：
+備份檔包含資料庫內容，留在本機。原本若使用其他 PostgreSQL 主版本，先用原環境備份，再另行安排 PostgreSQL 版本升級。
 
-| 服務 | 網址 |
-| :--- | :--- |
-| 前端 | <http://localhost:5173> |
-| 後端 | <http://localhost:8000> |
-| 後端健康檢查 API | <http://localhost:8000/api/health> |
+### 2. 更新專案版本並套用待執行的 migration
+
+拿到組內確認的新版程式後，回到 `Database - WorkSpace` 逐行執行，成功才繼續。`run --no-deps` 會用新版後端執行指令，並連到原本已啟動的資料庫。
+
+```cmd
+docker compose build backend frontend
+docker compose run --rm --no-deps -T backend php artisan migrate:status
+docker compose run --rm --no-deps -T backend php artisan migrate --no-interaction
+docker compose run --rm --no-deps -T backend php artisan migrate:status
+```
+
+`Pending` 表示尚未執行，`Ran` 表示這個檔名已跑過。若 `migrate` 報錯，先停止在這一步並保留錯誤訊息。部分欄位是改在原有 migration 裡，舊資料庫即使顯示 `Ran` 也可能還缺欄位，請依 [既有資料庫的結構核對與補齊](architecture.md#既有資料庫的結構核對與補齊) 找到對應項目。
+
+> [!IMPORTANT]
+> 這條升級路徑只執行 `migrate`。`--seed` 和 `db:seed` 可能重設範例帳號的錢包或更新遊戲資料。`migrate:fresh` 與 `docker compose down -v` 會移除現有資料表或資料卷。
+
+### 3. 啟動前後端並抽查原有資料
+
+確認 migration 完成、需手動補齊的欄位也已對齊後，再啟動前後端。
+
+```cmd
+docker compose up -d --wait backend frontend
+docker compose ps
+```
+
+先確認遊戲型錄 API 有回應，再用原帳號登入，抽查錢包餘額、購物車及訂單。若遊戲型錄或購物車仍報錯，可保存 `docker compose logs --tail=80 backend` 的相關錯誤，連同 migration 狀態一起檢查。備份請留到驗證完畢。
 
 ---
 
@@ -100,18 +154,15 @@ docker compose exec backend php artisan migrate
 | 查看狀態 | `docker compose ps` |
 | 查看後端 log | `docker compose logs -f backend` |
 | 查看前端 log | `docker compose logs -f frontend` |
-| 執行 migration | `docker compose exec backend php artisan migrate` |
+| 套用待執行的 migration | `docker compose exec backend php artisan migrate` |
 | 執行任意 artisan 指令 | `docker compose exec backend php artisan <指令>` |
 | 進入 PostgreSQL 命令列 | `docker compose exec db psql -U postgres -d workspace` |
-| 停止並**刪除資料庫所有資料** | `docker compose down -v` |
 
 > [!NOTE]
 > 前後端程式碼都是在建置時複製進 image，修改 `backend/` 或 `frontend/` 的程式後要執行 `docker compose up -d --build` 才會生效
 
-如果更新版本後能登入但無法載入購物車，請確認既有資料庫已套用購物車 migration。操作步驟見 [登入後無法載入購物車](architecture.md#83-登入後無法載入購物車)。
-
 > [!IMPORTANT]
-> 前端呼叫後端 API 一律使用 `frontend/src/api/client.js` 的 `api`（例如 `api.get('/api/health')`），不要寫死後端網址。後端網址在 build 時依 `.env` 的 `BACKEND_PORT` 自動帶入；本機直接執行 `npm run dev` 時預設為 `http://localhost:8000`
+> 前端呼叫後端 API 一律使用 `frontend/src/api/ApiClient.js` 的 `api`。後端網址在 build 時依 `.env` 的 `BACKEND_PORT` 自動帶入，本機直接執行 `npm run dev` 時預設為 `http://localhost:8000`。
 
 ---
 

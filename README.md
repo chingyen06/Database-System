@@ -14,7 +14,7 @@
 
 | 目錄 | 說明 | 技術概要 |
 | :--- | :--- | :--- |
-| [`Database - WorkSpace`](Database%20-%20WorkSpace/) | 團隊專案開發環境；目前建立玩家、商家、遊戲、分類與標籤等資料庫結構 | Vue 3、Laravel 13、PostgreSQL 18、Docker Compose |
+| [`Database - WorkSpace`](Database%20-%20WorkSpace/) | Forge 遊戲商城團隊專案，包含玩家、賣家與管理後台 | Vue 3、Laravel 13、PostgreSQL 18、Docker Compose |
 | [`Database - example`](Database%20-%20example/) | 學校提供的茶葉線上商城（BSS）範例，包含買家與賣家流程 | Vue 2、原生 PHP、MySQL / MariaDB、XAMPP |
 
 ## WorkSpace 開發環境
@@ -24,34 +24,15 @@ WorkSpace 以 Docker Compose 啟動前端、後端與資料庫，不需要在本
 | 服務 | 技術 | 預設網址 |
 | :--- | :--- | :--- |
 | 前端 | Vue 3、Vue Router、Pinia、Vite | <http://localhost:5173> |
-| 後端 API | PHP 8.3+、Laravel 13 | <http://localhost:8000> |
+| 後端 API | PHP 8.4、Laravel 13 | <http://localhost:8000> |
 | 資料庫 | PostgreSQL 18 | `localhost:5432` |
 
-目前可用的健康檢查端點為 `GET /api/health`，回傳後端服務狀態。資料庫 migration 已涵蓋使用者角色、玩家個人資料、商家及其成員、遊戲、分類關聯與標籤等資料結構；前端目前仍以 Vue 起始範本為主。
+啟動後可開啟前端商城，並用 [遊戲型錄 API](http://localhost:8000/api/games) 確認後端能查詢資料庫。
 
 ### 快速啟動
 
-需求：Windows 10 / 11、Docker Desktop（Docker 28+ 與 Docker Compose v2）。
-
-```bash
-cd "Database - WorkSpace"
-cp .env.example .env
-```
-
-在 `.env` 設定 `DB_PASSWORD`，接著產生 Laravel 金鑰、建置服務並建立資料表：
-
-```bash
-docker compose run --rm --no-deps backend php artisan key:generate --show
-```
-
-將指令輸出的 `base64:...` 值填入 `.env` 的 `APP_KEY`，再執行：
-
-```bash
-docker compose up -d --build
-docker compose exec backend php artisan migrate
-```
-
-完整環境變數、資料庫連線與常用維護指令請參閱 [WorkSpace 安裝手冊](Database%20-%20WorkSpace/README.md)。
+- [首次啟動並匯入展示資料](Database%20-%20WorkSpace/README.md#首次啟動並匯入展示資料)，適合第一次建立資料庫的組員。
+- [保留既有資料升級](Database%20-%20WorkSpace/README.md#保留既有資料升級)，適合已有帳號、餘額或訂單的組員。
 
 ## 茶葉線上商城範例（BSS）
 
