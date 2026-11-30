@@ -15,5 +15,6 @@ return [
     ],
     [
         'email' => 't113820033@ntut.org.tw',
+        'games' => ['Bitburner', 'TIS-100'],
     ],
 ];

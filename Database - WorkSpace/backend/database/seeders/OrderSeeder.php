@@ -2,12 +2,14 @@
 
 namespace Database\Seeders;
 
+use App\Models\Cart;
+use App\Models\Game;
+use App\Models\Library;
+use App\Models\OperateRecord;
+use App\Models\Order;
+use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use App\Models\User;
-use App\Models\Player;
-use App\Models\Order;
-use App\Models\Game;
 use RuntimeException;
 
 class OrderSeeder extends Seeder
@@ -16,77 +18,42 @@ class OrderSeeder extends Seeder
     {
         $orders = require '/var/www/seed-data/Orders.php';
 
-        if(empty($orders)){
+        if ($orders === []) {
             return;
         }
 
-        DB::transaction(function () use ($orders) 
-        {
-            $orderIdsBySeedKey = [];
+        DB::transaction(function () use ($orders): void {
+            // 以首次播種的日期回推，重跑時仍可找到同一筆展示訂單。
+            $startedAt = OperateRecord::where('log', DatabaseSeeder::DEMO_ACCOUNT_LOG)
+                ->oldest('datetime')
+                ->firstOrFail()->datetime;
 
-            foreach ($orders as $orderData)
-            {
-                if(empty($orderData['seed_key'])){
-                    throw new RuntimeException(
-                        'Every order must have a seed_key.'
-                    );
+            foreach ($orders as $entry) {
+                $user = User::where('email', $entry['email'])->firstOrFail();
+                $playerId = $user->player()->firstOrFail()->user_id;
+                $datetime = $startedAt->copy()->subDays($entry['days_ago']);
+                $gameIds = array_map(fn (string $name) => Game::where('name', $name)->sole()->id, $entry['games']);
+
+                if ($gameIds === []) {
+                    throw new RuntimeException("{$entry['email']} 的展示訂單至少要有一款遊戲。");
                 }
 
-                if(isset($orderIdsBySeedKey[$orderData['seed_key']])){
-                    throw new RuntimeException(
-                        'Duplicate seed_key: ' . $orderData['seed_key']
-                    );
-                }
-
-                $user = User::where(
-                    'email',
-                    $orderData['email']
-                )->firstOrFail();
-
-                $player = Player::where(
-                    'user_id',
-                    $user->id
-                )->firstOrFail();
-
-                $order = Order::create([
-                    'player_id' => $player->user_id,
-                    'datetime' => $orderData['datetime'] ?? now(),
-                ]);
-
-                $orderIdsBySeedKey[$orderData['seed_key']] = $order->id;
-            }
-
-            foreach ($orders as $orderData){
-                $orderId = $orderIdsBySeedKey[$orderData['seed_key']];
-                $items = $orderData['items'] ?? [];
-
-                $rows = [];
-
-                foreach ($items as $index => $itemData){
-                    $game = Game::where(
-                        'name',
-                        $itemData['game']
-                    )->first();
-
-                    if(!$game){
-                        throw new RuntimeException(
-                            'Game not found: ' . $itemData['game']
-                        );
+                $order = Order::firstOrCreate(['player_id' => $playerId, 'datetime' => $datetime]);
+                if ($order->wasRecentlyCreated) {
+                    foreach ($gameIds as $index => $gameId) {
+                        $order->orderItems()->create(['id' => $index + 1, 'game_id' => $gameId]);
                     }
-
-                    $rows[] = [
-                        'order_id' => $orderId,
-                        'id' => $index + 1,
-                        'game_id' => $game->id,
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                    ];
+                } elseif ($order->orderItems()->orderBy('id')->pluck('game_id')->all() !== $gameIds) {
+                    throw new RuntimeException("訂單 #{$order->id} 已存在，且品項與展示資料不同。");
                 }
 
-                if(!empty($rows)){
-                    DB::table('order_items')->insert($rows);
-                }
+                Library::findOrFail($playerId)->games()->syncWithoutDetaching($gameIds);
+                Cart::findOrFail($playerId)->games()->detach($gameIds);
+                $user->operateRecords()->firstOrCreate(
+                    ['log' => "【期末展示】已完成訂單 #{$order->id}。"],
+                    ['datetime' => $datetime],
+                );
             }
-        });
+        }, 3);
     }
 }

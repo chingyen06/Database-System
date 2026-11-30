@@ -378,7 +378,7 @@ sequenceDiagram
 1. `CategorySeeder` → `TagSeeder` → `UserSeeder` → `MerchantSeeder`（同一筆交易建立商家與其 `MerchantMemberSeeder` 成員）
 2. `GameSeeder` → `RequirementSeeder` → `MediaSeeder`
 3. `PlayerSeeder` → `FriendSeeder` → `AdminSeeder`
-4. `CartSeeder` → `LibrarySeeder`
+4. `LibrarySeeder` → 帳號操作紀錄 → `OrderSeeder` → `CartSeeder` → 評論與客服案件
 
 `Merchants.php` 的 `manager_email` 指定各範例商家的首位主管，對應的帳號和成員分別由 `Users.php` 和 `MerchantMembers.php` 提供。商家播種只在建立商家時指定首位主管。已建立的商家以目前資料庫中的主管為準。
 
@@ -388,9 +388,32 @@ Team Cherry 的範例成員 `merchant9@example.com` 可用來展示主管交接�
 
 `PlayerSeeder` 新增玩家時，PostgreSQL 會自動建立空購物車與空庫藏。`CartSeeder` 和 `LibrarySeeder` 仍可依範例名單執行。交易示範可使用 [Users.php](database/seed-data/Users.php) 與 [Players.php](database/seed-data/Players.php) 中對應的範例帳號。重跑 `UserSeeder` 會將範例帳號的錢包重設為種子值。
 
-| 現況 | 影響 |
+### 6.1 期末展示資料
+
+一般播種會一起載入期末展示資料。`DatabaseSeeder` 補上範例帳號的操作紀錄、3 則評論，以及玩家待處理和賣家已結案的客服案件。`OrderSeeder` 從 [Orders.php](database/seed-data/Orders.php) 讀取 4 筆訂單與 8 筆明細，並把遊戲加入對應玩家的庫藏。`CartSeeder` 從 [Carts.php](database/seed-data/Carts.php) 讀取購物車品項，略過玩家已擁有的遊戲。展示訂單的日期依第一次播種的時間回推，讓週榜、月榜和年榜都有資料可展示。
+
+全新展示資料庫已核對 EER 的最低筆數，包括每個分類與標籤都有遊戲、每款遊戲都有標籤與配備、每家商家都有成員、每位玩家都有庫藏與購物車、每個帳號都有操作紀錄、每件檢舉都有管理員，以及每筆訂單都有明細。播種遵循既有的外鍵和約束。
+
+從本目錄開啟 Windows CMD，使用獨立的 Compose 專案和資料庫匯入。若本機平常的 `dbsystem` 還在執行，可同時保留兩個環境。
+
+```cmd
+set "DB_DATABASE=forge_final_demo"
+set "DB_PORT=15446"
+set "BACKEND_PORT=18093"
+set "FRONTEND_PORT=15185"
+docker compose -p forge-final-demo up -d --build --wait
+docker compose -p forge-final-demo exec backend php artisan migrate --seed --no-interaction
+```
+
+| 展示頁面 | 操作 |
 | --- | --- |
-| `OrderSeeder` 與 `Orders.php` 已存在，預設 `DatabaseSeeder` 未呼叫 `OrderSeeder`。 | 預設播種不會新增範例訂單。新資料庫在沒有訂單明細時，遊戲的 `sell_num` 為 0。個別重跑 `OrderSeeder` 會新增訂單。 |
+| [銷售榜單](http://localhost:15185/rankings) | 切換週榜、月榜、年榜，觀察 Hollow Knight、Project Zomboid 等遊戲銷量。 |
+| [購物車](http://localhost:15185/cart) | 用 `t113820033@ntut.org.tw` 登入，結帳 Bitburner 和 TIS-100 共 NT$98，再查訂單與庫藏。 |
+| [我的評論](http://localhost:15185/reviews/mine)、[為您推薦](http://localhost:15185/recommendations)、[好友間熱門](http://localhost:15185/recommendations/friends) | 用 `t113820016@ntut.org.tw` 登入，查看 Bitburner 評論、庫藏與好友的遊戲統計。 |
+| [客服中心](http://localhost:15185/support)、[管理後台](http://localhost:15185/admin/support)、[操作紀錄](http://localhost:15185/admin/operate-records) | 用 `t113820016@ntut.org.tw` 查看待處理案件，用 `merchant1@example.com` 查看已結案案件，再用 `admin1@example.com` 受理案件或查閱操作紀錄。 |
+| [賣家管理](http://localhost:15185/merchant/manage) | 用 `merchant1@example.com` 查看 Team Cherry 的遊戲和媒體，也可交接給 `merchant9@example.com`。 |
+
+登入使用 [Users.php](database/seed-data/Users.php) 的各角色展示密碼。重跑一般播種會以該檔設定重設範例帳號的錢包餘額。既有的展示訂單會沿用，已買進庫藏的遊戲也會從購物車候選品項略過。
 
 資料來源：[Seeder 執行入口](backend/database/seeders/DatabaseSeeder.php)、[種子資料目錄](database/seed-data)。
 
