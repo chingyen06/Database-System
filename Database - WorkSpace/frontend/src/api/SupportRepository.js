@@ -5,10 +5,10 @@ export class SupportRepository {
     this.client = client
   }
 
-  request(path, { token, method = 'GET', data } = {}) {
+  request(path, { token, method = 'GET', data, signal } = {}) {
     const headers = token ? { Authorization: `Bearer ${token}` } : {}
     if (data) headers['Content-Type'] = 'application/json'
-    return this.client.request(`/api${path}`, { method, headers, body: JSON.stringify(data) })
+    return this.client.request(`/api${path}`, { method, headers, body: JSON.stringify(data), signal })
   }
 
   getMine(token, page = 1) {
@@ -35,6 +35,17 @@ export class SupportRepository {
 
   getReport(token, id) {
     return this.request(`/admin/reports/${id}`, { token })
+  }
+
+  getOperateRecords(token, page, { scope, userId }, signal) {
+    const params = new URLSearchParams({ page })
+    if (scope) params.set('scope', scope)
+    if (userId) params.set('user_id', userId)
+    return this.request(`/admin/operate-records?${params}`, { token, signal })
+  }
+
+  getOperateRecord(token, id, signal) {
+    return this.request(`/admin/operate-records/${id}`, { token, signal })
   }
 
   updateReport(token, id, data) {

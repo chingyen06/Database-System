@@ -57,4 +57,11 @@ return [
         'join_date' => '2026-11-29 00:00:00',
         'level' => 'owner',
     ],
+    [
+        'email' => 'merchant9@example.com',
+        'merchant' => 'Team Cherry',
+        'name' => 'Team Cherry 範例成員',
+        'join_date' => '2026-11-30 00:00:00',
+        'level' => 'member',
+    ],
 ];

@@ -1,9 +1,11 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import { SupportRepository } from '../api/SupportRepository'
+import AdminOperateRecordsPanel from '../components/shop/AdminOperateRecordsPanel.vue'
 import { REPORT_STATUS, reportDate } from '../models/Report'
 import '../assets/shop.css'
 
+const props = defineProps({ showOperateRecords: Boolean })
 const repository = new SupportRepository()
 const storageKey = 'forge.admin.support.token'
 const token = ref(sessionStorage.getItem(storageKey) ?? '')
@@ -39,14 +41,18 @@ async function perform(action, fallback) {
     await action()
   } catch (failure) {
     if ((failure.status === 401 || failure.status === 403) && token.value) {
-      setToken('')
-      error.value = '登入已失效，請重新登入。'
+      expireSession()
     } else {
       error.value = failure.status < 500 && failure.apiMessage ? failure.apiMessage : fallback
     }
   } finally {
     busy.value = false
   }
+}
+
+function expireSession() {
+  setToken('')
+  error.value = '登入已失效，請重新登入。'
 }
 
 async function loadReports(page = 1) {
@@ -65,7 +71,7 @@ function signIn() {
     const { data } = await repository.signInAdmin(credentials)
     credentials.password = ''
     setToken(data.token)
-    await loadReports()
+    if (!props.showOperateRecords) await loadReports()
   }, '無法完成管理員登入。')
 }
 
@@ -109,16 +115,20 @@ function toggleAdminStatus(account) {
   }, '無法更新管理員帳號。')
 }
 
-onMounted(() => {
-  if (token.value) refresh()
-})
+watch(() => props.showOperateRecords, (showOperateRecords) => {
+  if (token.value && !showOperateRecords && !meta.value) refresh()
+}, { immediate: true })
 </script>
 
 <template>
   <div class="page admin-support">
     <header class="shop-heading">
       <h1>客服管理後台</h1>
-      <button v-if="token" class="shop-button" type="button" :disabled="busy" @click="signOut">管理員登出</button>
+      <nav aria-label="管理後台導覽">
+        <RouterLink :to="{ name: 'admin-support' }">客服案件</RouterLink>
+        <RouterLink :to="{ name: 'admin-operate-records' }">操作紀錄</RouterLink>
+        <button v-if="token" class="shop-button" type="button" :disabled="busy" @click="signOut">管理員登出</button>
+      </nav>
     </header>
     <p v-if="error" class="shop-error" role="alert">{{ error }}</p>
     <p v-if="notice" role="status">{{ notice }}</p>
@@ -136,6 +146,7 @@ onMounted(() => {
       </div>
     </form>
 
+    <AdminOperateRecordsPanel v-else-if="showOperateRecords" :token="token" @session-expired="expireSession" />
     <template v-else>
       <section class="shop-panel" :aria-busy="busy">
         <div class="shop-heading">

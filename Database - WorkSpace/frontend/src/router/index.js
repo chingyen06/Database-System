@@ -95,6 +95,12 @@ const router = createRouter({
       component: () => import('../views/AdminSupportView.vue'),
     },
     {
+      path: '/admin/operate-records',
+      name: 'admin-operate-records',
+      component: () => import('../views/AdminSupportView.vue'),
+      props: { showOperateRecords: true },
+    },
+    {
       path: '/cart',
       name: 'cart',
       component: () => import('../views/CartView.vue'),

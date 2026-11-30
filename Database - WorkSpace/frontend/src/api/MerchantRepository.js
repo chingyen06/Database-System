@@ -39,6 +39,17 @@ export class MerchantRepository {
     return this.request('/api/merchant/session', token, { method: 'DELETE' })
   }
 
+  getManager(token) {
+    return this.request('/api/merchant/manager', token)
+  }
+
+  transferManager(token, managerId) {
+    return this.request('/api/merchant/manager', token, {
+      method: 'PATCH',
+      body: { manager_id: managerId },
+    })
+  }
+
   getManagedGames(token, page) {
     return this.request(`/api/merchant/games?page=${page}`, token)
   }

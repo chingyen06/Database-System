@@ -194,7 +194,7 @@ erDiagram
 | `/games` | `GamesView` 將關鍵字、分類、標籤和排序放入網址 query，由 `GameRepository` 傳給 `GET /api/games`。分類和標籤選項由已載入的遊戲型錄擷取。 |
 | `/games/:id` | `GameDetailView` 使用 `GET /api/games/{id}`，呈現商家、媒體、語言、平台、版本、銷量和配備。配備分頁由前端依 `os` 文字判斷。 |
 | `/rankings` | 「瀏覽 → 所有榜單和統計資料」顯示全期間、最近 7、30 或 365 天的遊戲名次與取得次數。 |
-| `/merchant/manage` | 賣家可開啟自家遊戲的「管理媒體」，新增、編輯或刪除圖片與影片。 |
+| `/merchant/manage` | 賣家可維護自家遊戲與媒體，也能在「主管交接」查看現任主管與成員。現任主管可選擇同商家的其他成員接任。 |
 | `/library` | `LibraryView` 預設顯示自己的庫藏。從好友清單可開啟對方的庫藏。 |
 | `/preferences` | 「瀏覽 → 我的遊戲偏好」顯示從本人庫藏統計的常見分類與標籤，可點選進入篩選後的遊戲列表。 |
 | `/friends` | `FriendsView` 支援搜尋玩家、邀請、接受、拒絕、取消邀請及解除好友。 |
@@ -204,6 +204,7 @@ erDiagram
 | `/orders` | `OrdersView` 分頁顯示已登入玩家的訂單與遊戲明細。 |
 | `/support` | `SupportView` 讓玩家或賣家提交回報，並查看自己的案件與處理結果。 |
 | `/admin/support` | `AdminSupportView` 提供電子郵件與密碼登入、案件篩選、受理、結案及處理紀錄。 |
+| `/admin/operate-records` | 後台「操作紀錄」沿用管理員登入，支援依類型與使用者 ID 篩選、分頁，以及查看單筆紀錄的查閱者和時間。 |
 
 ```mermaid
 sequenceDiagram
@@ -349,6 +350,8 @@ sequenceDiagram
 
 管理員查詢操作紀錄清單、單筆紀錄或案件詳情時，後端只對回應中的操作紀錄更新 `viewed_at`。同一管理員重複查閱同一筆紀錄時，沿用原本的關聯列。案件操作紀錄的 `user_id` 指向執行操作的人。
 
+從管理後台的「操作紀錄」可以查詢全站紀錄。清單顯示操作時間、使用者 ID、一般操作或客服案件與紀錄內容。點「查看」可看到查閱這筆紀錄的管理員及各自最近一次查閱的時間。
+
 實作來源：[OperateRecordController](backend/app/Http/Controllers/Api/OperateRecordController.php)、[OperateRecord](backend/app/Models/OperateRecord.php)。
 
 ### 5.8 遊戲媒體管理
@@ -378,6 +381,8 @@ sequenceDiagram
 4. `CartSeeder` → `LibrarySeeder`
 
 `Merchants.php` 的 `manager_email` 指定各範例商家的首位主管，對應的帳號和成員分別由 `Users.php` 和 `MerchantMembers.php` 提供。商家播種只在建立商家時指定首位主管。已建立的商家以目前資料庫中的主管為準。
+
+Team Cherry 的範例成員 `merchant9@example.com` 可用來展示主管交接。新資料庫的初始主管是 `merchant1@example.com`。
 
 `GameSeeder` 依遊戲名稱新增或更新資料，並用 `Games.php` 的 `merchant` 名稱查找發行商。已有唯一且缺少發行商的範例遊戲會沿用原 ID 補上關聯。遇到同名多筆，或既有遊戲隸屬不同商家時，這次播種會回復整筆交易。標籤、語言與平台仍由範例資料同步。規格與媒體 Seeder 會在交易中刪除受影響遊戲的既有資料，再寫入範例資料。
 

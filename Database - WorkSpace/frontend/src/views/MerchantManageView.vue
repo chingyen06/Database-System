@@ -4,6 +4,7 @@ import { api } from '../api/ApiClient'
 import { GameRepository } from '../api/GameRepository'
 import { MerchantRepository } from '../api/MerchantRepository'
 import MerchantGameForm from '../components/shop/MerchantGameForm.vue'
+import MerchantManagerPanel from '../components/shop/MerchantManagerPanel.vue'
 import MerchantMediaPanel from '../components/shop/MerchantMediaPanel.vue'
 import { Game, STORE_STATUS_LABELS } from '../models/Game'
 import '../assets/shop.css'
@@ -17,6 +18,7 @@ const games = ref([])
 const pagination = ref(null)
 const editor = ref(null)
 const mediaEditor = ref(null)
+const managerPanel = ref(null)
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
@@ -40,6 +42,7 @@ async function perform(action, fallback) {
       setToken('')
       editor.value = null
       mediaEditor.value = null
+      managerPanel.value = null
       error.value = '賣家登入已失效，請重新登入。'
     } else {
       error.value = failure.status < 500 && failure.apiMessage ? failure.apiMessage : fallback
@@ -72,6 +75,7 @@ function signOut() {
       setToken('')
       editor.value = null
       mediaEditor.value = null
+      managerPanel.value = null
       games.value = []
       pagination.value = null
     }
@@ -80,6 +84,21 @@ function signOut() {
 
 function refresh(page = 1) {
   return perform(() => loadGames(page), '無法載入賣家遊戲。')
+}
+
+function openManager() {
+  return perform(async () => {
+    const { data } = await merchants.getManager(token.value)
+    managerPanel.value = data
+  }, '無法載入商家主管與成員資料。')
+}
+
+function transferManager(managerId) {
+  return perform(async () => {
+    const { data } = await merchants.transferManager(token.value, managerId)
+    managerPanel.value = { ...managerPanel.value, manager: data.manager, can_transfer: false }
+    notice.value = `主管已交接給 ${data.manager.name}。`
+  }, '無法交接商家主管。')
 }
 
 function openEditor(id = null) {
@@ -184,10 +203,22 @@ onMounted(() => {
       @close="mediaEditor = null"
     />
 
+    <MerchantManagerPanel
+      v-else-if="managerPanel"
+      :management="managerPanel"
+      :busy="busy"
+      @transfer="transferManager"
+      @reload="openManager"
+      @close="managerPanel = null"
+    />
+
     <section v-else class="shop-panel" :aria-busy="busy">
       <div class="list-heading">
         <h2>我的遊戲</h2>
-        <button class="shop-button" type="button" :disabled="busy" @click="openEditor()">新增遊戲</button>
+        <div class="shop-actions">
+          <button class="shop-button" type="button" :disabled="busy" @click="openManager">主管交接</button>
+          <button class="shop-button" type="button" :disabled="busy" @click="openEditor()">新增遊戲</button>
+        </div>
       </div>
       <button v-if="error" class="shop-button" type="button" :disabled="busy" @click="refresh(pagination?.current_page)">
         重新載入
