@@ -1,3 +1,17 @@
+export const isDemoDbMode = import.meta.env.VITE_DEMO_DB === 'pglite'
+
+let localHandlerPromise = null
+
+function getLocalHandler() {
+  if (!localHandlerPromise) {
+    localHandlerPromise = Promise.all([
+      import('../demo/pgliteDb'),
+      import('../demo/localApiRouter'),
+    ]).then(([{ getDemoDb }, { createLocalApiHandler }]) => createLocalApiHandler(getDemoDb))
+  }
+  return localHandlerPromise
+}
+
 export class ApiClient {
   constructor(baseUrl) {
     this.baseUrl = baseUrl.replace(/\/+$/, '')
@@ -11,6 +25,11 @@ export class ApiClient {
    * 回傳解析後的 JSON；非 2xx 時丟出 Error。
    */
   async request(path, options = {}) {
+    if (isDemoDbMode) {
+      const handleRequest = await getLocalHandler()
+      return handleRequest(path, options)
+    }
+
     const response = await fetch(`${this.baseUrl}${path}`, {
       ...options,
       headers: { Accept: 'application/json', ...options.headers },
