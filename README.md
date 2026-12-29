@@ -10,6 +10,9 @@
 - 113820032 曾靖諺
 - 113820033 謝奕宏
 
+## 專案 Demo 連結
+http://www.tseng-school.com/Database-System/
+
 ## 專案內容
 
 | 目錄 | 說明 | 技術概要 |
